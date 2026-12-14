@@ -32,9 +32,9 @@
 		<resilience4j.version>2.4.0</resilience4j.version>
 		<springdoc.version>3.2.1</springdoc.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
-		<!-- springdoc 3.1.1 brings Swagger UI 5.32.14, whose DOMPurify (3.4.13) has known
-		     vulnerabilities (ZAP flagged it); 5.33.2 updates it to 3.4.16. Drop this once
-		     springdoc brings a newer Swagger UI itself. -->
+		<!-- Swagger UI is managed on its own, ahead of the version springdoc brings, so that
+		     Dependabot can bump it as soon as its bundled DOMPurify gets a fix: the weekly
+		     ZAP scan fails on a vulnerable DOMPurify (3.4.16 did; 5.36.0 bundles 3.4.17). -->
 		<swagger-ui.version>5.36.0</swagger-ui.version>
 		<jacoco.version>0.8.16</jacoco.version>
 		<greenmail.version>2.1.15</greenmail.version>
