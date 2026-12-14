@@ -25,6 +25,15 @@ write_files:
       PasswordAuthentication no
       KbdInteractiveAuthentication no
       PermitRootLogin no
+  # unattended-upgrades installs security updates but never reboots, so a new kernel
+  # or libc would wait for a manual restart. Reboot when one asks for it, at 04:30
+  # UTC: after the 03:00 backup and 03:30 off-server copy, before the morning
+  # collection. The containers come back on their own (restart: unless-stopped).
+  - path: /etc/apt/apt.conf.d/52extpulse-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:30";
 
 runcmd:
   # Oracle's Ubuntu images reject everything but SSH in iptables, on top of the

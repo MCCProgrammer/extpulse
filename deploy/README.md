@@ -97,6 +97,29 @@ docker compose logs --no-log-prefix app | grep '^{' | jq -r '"\(.["@timestamp"])
 docker compose logs --no-log-prefix app | grep '^{' | jq 'select(.log.level == "WARN")'
 ```
 
+### Server updates
+
+`unattended-upgrades` installs Ubuntu's security updates every day and, when one
+needs a restart (a kernel, libc), reboots the server at 04:30 UTC, after the
+backups. The containers start again by themselves. The setting is
+`/etc/apt/apt.conf.d/52extpulse-reboot`, written by `infra/oracle/cloud-init.yaml`
+on a new server. On a server created before it, as `ubuntu`:
+
+```sh
+sudo tee /etc/apt/apt.conf.d/52extpulse-reboot >/dev/null <<'CONF'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+CONF
+```
+
+Check what is pending, and when the last restart was:
+
+```sh
+cat /var/run/reboot-required  # "System restart required", or no such file
+uptime -p
+```
+
 ## Monitoring
 
 Prometheus, Alertmanager and Grafana listen on the server's localhost only. Open them
