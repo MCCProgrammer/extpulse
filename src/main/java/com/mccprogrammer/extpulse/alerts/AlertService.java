@@ -85,6 +85,7 @@ class AlertService {
 		found.addAll(this.detector.newVersions(today));
 		found.addAll(this.detector.installSpikes(today));
 		found.addAll(this.detector.failingListings(today, now));
+		found.addAll(this.detector.milestones(today));
 		return addAll(found);
 	}
 

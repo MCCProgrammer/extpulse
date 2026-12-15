@@ -648,3 +648,12 @@ details summary {
 		font-size: 20px;
 	}
 }
+
+/* The forecast: the goal asked for stands out, and its form sits under the table. */
+.goal-form {
+	margin-top: 16px;
+}
+
+tr.goal td {
+	background: var(--surface-2);
+}

@@ -21,6 +21,12 @@ public enum AlertType {
 	COLLECTION_FAILING,
 
 	/** Mondays: the week's gains and new reviews. */
-	WEEKLY_SUMMARY
+	WEEKLY_SUMMARY,
+
+	/**
+	 * An extension passes a round number of installs across its stores: every 100 up to
+	 * 1,000, every 1,000 up to 100,000, then every 10,000.
+	 */
+	MILESTONE
 
 }

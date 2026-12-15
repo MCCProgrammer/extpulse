@@ -184,6 +184,42 @@ class AlertDetector {
 	}
 
 	/**
+	 * Extensions whose installs across their stores passed a round number with the latest
+	 * collection (see {@link AlertType#MILESTONE}). Only listings collected today or
+	 * yesterday add to the gain, and a listing's first snapshot adds nothing: adding a
+	 * listing is not a milestone. Passing the same number again after a dip doesn't alert
+	 * twice (the key is the number).
+	 */
+	List<Detection> milestones(LocalDate today) {
+		return this.jdbc.sql("""
+				SELECT ar.id AS rule_id, e.id AS extension_id, e.display_name,
+				       sum(cur.installs) AS installs,
+				       coalesce(sum(cur.installs - prev.installs)
+				                FILTER (WHERE cur.taken_on >= CAST(:today AS date) - 1), 0) AS gain,
+				       coalesce(sum(cur.installs - week.installs), 0) AS week_gain
+				""" + RULE_LISTINGS + """
+				JOIN LATERAL (SELECT taken_on, installs FROM snapshots s WHERE s.listing_id = l.id
+				              ORDER BY taken_on DESC LIMIT 1) cur ON true
+				LEFT JOIN LATERAL (SELECT installs FROM snapshots s WHERE s.listing_id = l.id
+				                   AND s.taken_on < cur.taken_on ORDER BY taken_on DESC LIMIT 1) prev ON true
+				LEFT JOIN LATERAL (SELECT installs FROM snapshots s WHERE s.listing_id = l.id
+				                   AND s.taken_on <= cur.taken_on - 7 ORDER BY taken_on DESC LIMIT 1) week ON true
+				WHERE ar.type = 'MILESTONE'
+				GROUP BY ar.id, e.id, e.display_name
+				ORDER BY ar.id, e.id
+				""")
+			.param("today", today)
+			.query(Total.class)
+			.list()
+			.stream()
+			.filter(Total::passedARoundNumber)
+			.map((row) -> new Detection(row.ruleId(), "milestone:" + row.extensionId() + ":" + row.milestone(),
+					new AlertMessage("🏁 %s passed %s installs".formatted(row.displayName(),
+							WeeklyReport.format(row.milestone())), row.text())))
+			.toList();
+	}
+
+	/**
 	 * One summary per weekly rule, about the ISO week that starts on {@code monday}: each
 	 * extension's gain (in total and per store), the week before's, and the reviews first
 	 * seen that week.
@@ -261,6 +297,39 @@ class AlertDetector {
 
 	record Failing(long ruleId, long listingId, String displayName, Store store, String externalId,
 			LocalDate lastCollectedOn, String lastError) {
+	}
+
+	/**
+	 * An extension's installs across its stores now, what the latest collection added and
+	 * what the last 7 days added.
+	 */
+	record Total(long ruleId, long extensionId, String displayName, long installs, long gain, long weekGain) {
+
+		long milestone() {
+			return WeeklyReport.roundNumberAtOrBelow(this.installs);
+		}
+
+		boolean passedARoundNumber() {
+			return this.gain > 0 && milestone() > 0 && milestone() > this.installs - this.gain;
+		}
+
+		/**
+		 * "2,004 installs across its stores (+12 in the latest numbers). Next: 3,000,
+		 * about 9 weeks away at last week's pace (+112)."
+		 */
+		String text() {
+			long next = WeeklyReport.nextRoundNumber(this.installs);
+			String now = "%s installs across its stores (%s in the latest numbers). Next: %s"
+				.formatted(WeeklyReport.format(this.installs), signed(this.gain), WeeklyReport.format(next));
+			if (this.weekGain <= 0) {
+				return now + ".";
+			}
+			long toGo = next - this.installs;
+			long days = Math.ceilDiv(toGo * 7, this.weekGain);
+			return "%s, %s away at last week's pace (%s).".formatted(now,
+					new WeeklyReport.Milestone(this.displayName, next, toGo, days).eta(), signed(this.weekGain));
+		}
+
 	}
 
 	record WeekRow(long ruleId, long extensionId, String displayName, Store store, Long installsEnd, Long installsStart,

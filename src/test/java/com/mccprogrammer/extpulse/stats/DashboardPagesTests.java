@@ -101,6 +101,34 @@ class DashboardPagesTests {
 	}
 
 	@Test
+	void theForecastWaitsForFourteenDays() throws Exception {
+		this.mvc.perform(get("/app/extensions/{id}", this.extension).session(this.session))
+			.andExpect(model().attribute("forecast", (Object) null))
+			.andExpect(content().string(containsString("A forecast needs 14 days of numbers")));
+	}
+
+	@Test
+	void theForecastGivesTheNextRoundNumbersAndAGoal() throws Exception {
+		// Ten more days before: 900 twenty days ago, still 10 a day.
+		this.jdbc.sql("""
+				INSERT INTO snapshots (listing_id, taken_on, installs)
+				SELECT l.id, CAST(:today AS date) - n, 1100 - 10 * n
+				FROM listings l, generate_series(11, 20) n WHERE l.external_id = 'MCCProgrammer.diff-checker'""")
+			.param("today", TODAY)
+			.update();
+
+		this.mvc.perform(get("/app/extensions/{id}", this.extension).param("goal", "1500").session(this.session))
+			.andExpect(model().attribute("goal", 1500L))
+			.andExpect(content()
+				.string(allOf(containsString("About 10.0 installs a day"), containsString("<span>21</span> days"),
+						containsString("The pace has been steady."), containsString("2,000"), containsString("1,500"),
+						containsString("Your goal"), containsString("in about 6 weeks"))));
+		// A goal the form can't ask for is left out.
+		this.mvc.perform(get("/app/extensions/{id}", this.extension).param("goal", "0").session(this.session))
+			.andExpect(model().attribute("goal", (Object) null));
+	}
+
+	@Test
 	void onlyTheOfferedRangesAreUsed() throws Exception {
 		this.mvc.perform(get("/app/extensions/{id}", this.extension).param("days", "90").session(this.session))
 			.andExpect(model().attribute("days", 90));
