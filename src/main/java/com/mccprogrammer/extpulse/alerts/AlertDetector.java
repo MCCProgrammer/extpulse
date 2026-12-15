@@ -16,7 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.mccprogrammer.extpulse.alerts.WeeklyReport.NewReview;
+import com.mccprogrammer.extpulse.alerts.SummaryReport.BestDay;
+import com.mccprogrammer.extpulse.alerts.SummaryReport.NewReview;
 import com.mccprogrammer.extpulse.store.Store;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -42,11 +43,11 @@ class AlertDetector {
 
 	private final JdbcClient jdbc;
 
-	private final WeeklySummaryMail weeklyMail;
+	private final SummaryMail mail;
 
-	AlertDetector(JdbcClient jdbc, WeeklySummaryMail weeklyMail) {
+	AlertDetector(JdbcClient jdbc, SummaryMail mail) {
 		this.jdbc = jdbc;
-		this.weeklyMail = weeklyMail;
+		this.mail = mail;
 	}
 
 	/**
@@ -215,49 +216,52 @@ class AlertDetector {
 			.filter(Total::passedARoundNumber)
 			.map((row) -> new Detection(row.ruleId(), "milestone:" + row.extensionId() + ":" + row.milestone(),
 					new AlertMessage("🏁 %s passed %s installs".formatted(row.displayName(),
-							WeeklyReport.format(row.milestone())), row.text())))
+							SummaryReport.format(row.milestone())), row.text())))
 			.toList();
 	}
 
 	/**
-	 * One summary per weekly rule, about the ISO week that starts on {@code monday}: each
-	 * extension's gain (in total and per store), the week before's, and the reviews first
-	 * seen that week.
+	 * One summary per rule of the period's kind (WEEKLY_SUMMARY or MONTHLY_SUMMARY): each
+	 * extension's gain (in total and per store), the period before's, the reviews first
+	 * seen in the period and, for a month, its best day.
 	 */
-	List<Detection> weeklySummaries(LocalDate monday, ZoneId zone) {
-		LocalDate sunday = monday.plusDays(6);
-		List<WeekRow> rows = this.jdbc.sql("""
+	List<Detection> summaries(ReportPeriod period, ZoneId zone) {
+		String type = period.monthly() ? "MONTHLY_SUMMARY" : "WEEKLY_SUMMARY";
+		List<SummaryRow> rows = this.jdbc.sql("""
 				SELECT ar.id AS rule_id, e.id AS extension_id, e.display_name, l.store,
-				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :sunday
+				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :last
 				        ORDER BY taken_on DESC LIMIT 1) AS installs_end,
-				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :weekBefore
+				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :dayBefore
 				        ORDER BY taken_on DESC LIMIT 1) AS installs_start,
-				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :twoWeeksBefore
+				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :dayBeforePrevious
 				        ORDER BY taken_on DESC LIMIT 1) AS installs_before
 				""" + RULE_LISTINGS + """
-				WHERE ar.type = 'WEEKLY_SUMMARY'
+				WHERE ar.type = :type
 				ORDER BY ar.id, e.id
 				""")
-			.param("sunday", sunday)
-			.param("weekBefore", monday.minusDays(1))
-			.param("twoWeeksBefore", monday.minusDays(8))
-			.query(WeekRow.class)
+			.param("type", type)
+			.param("last", period.last())
+			.param("dayBefore", period.first().minusDays(1))
+			.param("dayBeforePrevious", period.previous().first().minusDays(1))
+			.query(SummaryRow.class)
 			.list();
 		List<ReviewRow> reviews = this.jdbc.sql("""
 				SELECT ar.id AS rule_id, e.display_name, l.store, r.rating, r.text, r.author
 				""" + RULE_LISTINGS + """
 				JOIN reviews r ON r.listing_id = l.id
-				WHERE ar.type = 'WEEKLY_SUMMARY'
+				WHERE ar.type = :type
 				  AND r.first_seen_at >= :from AND r.first_seen_at < :to
 				ORDER BY ar.id, r.rating, r.first_seen_at, r.id
 				""")
-			.param("from", monday.atStartOfDay(zone).toOffsetDateTime())
-			.param("to", monday.plusWeeks(1).atStartOfDay(zone).toOffsetDateTime())
+			.param("type", type)
+			.param("from", period.first().atStartOfDay(zone).toOffsetDateTime())
+			.param("to", period.last().plusDays(1).atStartOfDay(zone).toOffsetDateTime())
 			.query(ReviewRow.class)
 			.list();
-		Map<Long, Map<Long, List<WeekRow>>> byRule = rows.stream()
-			.collect(Collectors.groupingBy(WeekRow::ruleId, LinkedHashMap::new,
-					Collectors.groupingBy(WeekRow::extensionId, LinkedHashMap::new, Collectors.toList())));
+		Map<Long, BestDay> bestDays = period.monthly() ? bestDays(type, period) : Map.of();
+		Map<Long, Map<Long, List<SummaryRow>>> byRule = rows.stream()
+			.collect(Collectors.groupingBy(SummaryRow::ruleId, LinkedHashMap::new,
+					Collectors.groupingBy(SummaryRow::extensionId, LinkedHashMap::new, Collectors.toList())));
 		List<Detection> summaries = new ArrayList<>();
 		byRule.forEach((rule, extensions) -> {
 			List<NewReview> ruleReviews = reviews.stream()
@@ -265,11 +269,37 @@ class AlertDetector {
 				.map((review) -> new NewReview(review.displayName(), review.store(), review.rating(), review.text(),
 						review.author()))
 				.toList();
-			WeeklyReport report = WeeklyReport.of(monday, List.copyOf(extensions.values()), ruleReviews);
-			summaries.add(new Detection(rule, "summary:" + monday,
-					new AlertMessage(report.title(), report.text(), this.weeklyMail.html(report))));
+			SummaryReport report = SummaryReport.of(period, List.copyOf(extensions.values()), ruleReviews,
+					bestDays.get(rule));
+			summaries.add(new Detection(rule, period.dedupKey(),
+					new AlertMessage(report.title(), report.text(), this.mail.html(report))));
 		});
 		return summaries;
+	}
+
+	/**
+	 * Each rule's day with the biggest gain across its listings. A day counts a listing
+	 * only when the day before was collected too, so a gap doesn't add two days into one.
+	 * The earliest day wins a tie.
+	 */
+	private Map<Long, BestDay> bestDays(String type, ReportPeriod period) {
+		Map<Long, BestDay> best = new LinkedHashMap<>();
+		this.jdbc.sql("""
+				SELECT ar.id AS rule_id, cur.taken_on AS day, sum(cur.installs - prev.installs) AS gain
+				""" + RULE_LISTINGS + """
+				JOIN snapshots cur ON cur.listing_id = l.id AND cur.taken_on BETWEEN :first AND :last
+				JOIN snapshots prev ON prev.listing_id = l.id AND prev.taken_on = cur.taken_on - 1
+				WHERE ar.type = :type
+				GROUP BY ar.id, cur.taken_on
+				ORDER BY ar.id, gain DESC, cur.taken_on
+				""")
+			.param("type", type)
+			.param("first", period.first())
+			.param("last", period.last())
+			.query(DayGain.class)
+			.list()
+			.forEach((row) -> best.putIfAbsent(row.ruleId(), new BestDay(row.day(), row.gain())));
+		return best;
 	}
 
 	private static OffsetDateTime utc(Instant instant) {
@@ -306,7 +336,7 @@ class AlertDetector {
 	record Total(long ruleId, long extensionId, String displayName, long installs, long gain, long weekGain) {
 
 		long milestone() {
-			return WeeklyReport.roundNumberAtOrBelow(this.installs);
+			return SummaryReport.roundNumberAtOrBelow(this.installs);
 		}
 
 		boolean passedARoundNumber() {
@@ -318,22 +348,25 @@ class AlertDetector {
 		 * about 9 weeks away at last week's pace (+112)."
 		 */
 		String text() {
-			long next = WeeklyReport.nextRoundNumber(this.installs);
+			long next = SummaryReport.nextRoundNumber(this.installs);
 			String now = "%s installs across its stores (%s in the latest numbers). Next: %s"
-				.formatted(WeeklyReport.format(this.installs), signed(this.gain), WeeklyReport.format(next));
+				.formatted(SummaryReport.format(this.installs), signed(this.gain), SummaryReport.format(next));
 			if (this.weekGain <= 0) {
 				return now + ".";
 			}
 			long toGo = next - this.installs;
 			long days = Math.ceilDiv(toGo * 7, this.weekGain);
 			return "%s, %s away at last week's pace (%s).".formatted(now,
-					new WeeklyReport.Milestone(this.displayName, next, toGo, days).eta(), signed(this.weekGain));
+					new SummaryReport.Milestone(this.displayName, next, toGo, days).eta(), signed(this.weekGain));
 		}
 
 	}
 
-	record WeekRow(long ruleId, long extensionId, String displayName, Store store, Long installsEnd, Long installsStart,
-			Long installsBefore) {
+	record SummaryRow(long ruleId, long extensionId, String displayName, Store store, Long installsEnd,
+			Long installsStart, Long installsBefore) {
+	}
+
+	record DayGain(long ruleId, LocalDate day, long gain) {
 	}
 
 	record ReviewRow(long ruleId, String displayName, Store store, int rating, String text, String author) {

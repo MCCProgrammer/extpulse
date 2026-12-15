@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * When alerts are checked and sent: after every collection, every few minutes for
- * retries, and on Monday mornings for the weekly summary.
+ * retries, on Monday mornings for the weekly summary and on the 1st for the monthly one.
  */
 @Component
 class AlertJobs {
@@ -44,6 +44,12 @@ class AlertJobs {
 	@Scheduled(cron = "${extpulse.alerts.weekly-summary-cron}", zone = "${extpulse.zone}")
 	void weeklySummary() {
 		this.alerts.weeklySummary();
+		this.alerts.deliverPending();
+	}
+
+	@Scheduled(cron = "${extpulse.alerts.monthly-summary-cron}", zone = "${extpulse.zone}")
+	void monthlySummary() {
+		this.alerts.monthlySummary();
 		this.alerts.deliverPending();
 	}
 

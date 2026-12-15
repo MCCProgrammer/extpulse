@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = { "extpulse.collection.cron=-", "extpulse.alerts.delivery-cron=-",
-		"extpulse.alerts.weekly-summary-cron=-" })
+		"extpulse.alerts.weekly-summary-cron=-", "extpulse.alerts.monthly-summary-cron=-" })
 class AlertDetectionTests {
 
 	private static final Instant NOW = Instant.parse("2026-10-26T07:00:00Z");
@@ -299,6 +299,31 @@ class AlertDetectionTests {
 			.satisfies((event) -> assertThat(event).containsEntry("title", "🏁 Diff Checker passed 100,000 installs")
 				.containsEntry("message",
 						"100,004 installs across its stores (+14 in the latest numbers). " + "Next: 110,000."));
+	}
+
+	@Test
+	void theMonthlySummaryCoversLastMonthWithItsBestDay() {
+		rule("MONTHLY_SUMMARY", null);
+		rule("WEEKLY_SUMMARY", null);
+		// 10 a day from 700 on 31 July, and 40 more on 15 September.
+		dailyFrom("2026-07-31", "2026-09-30", 700, 10);
+		this.jdbc.sql("UPDATE snapshots SET installs = installs + 40 WHERE taken_on >= DATE '2026-09-15'").update();
+
+		assertThat(this.alerts.monthlySummary()).isEqualTo(1);
+		assertThat(this.alerts.monthlySummary()).isZero();
+
+		assertThat(events()).singleElement().satisfies((event) -> {
+			assertThat(event).containsEntry("dedup_key", "monthly:2026-09")
+				.containsEntry("title", "+340 installs in September (+33.7%)");
+			assertThat(event.get("message")).isEqualTo("""
+					Diff Checker: +340, 1,350 in total
+
+					1,350 installs in total; August: +310.
+					Best day: Tuesday 15 Sep, +50.
+					No new reviews.""");
+			assertThat((String) event.get("html")).contains("Monthly report", "September 2026",
+					"▲ 10% more than August (+310)", "Best day: <b>Tuesday 15 Sep, +50</b>");
+		});
 	}
 
 	@Test
