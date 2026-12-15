@@ -3,23 +3,23 @@ package com.mccprogrammer.extpulse.alerts;
 import java.math.BigDecimal;
 import java.util.Locale;
 
-import com.mccprogrammer.extpulse.alerts.WeeklyReport.ExtensionWeek;
-import com.mccprogrammer.extpulse.alerts.WeeklyReport.Milestone;
-import com.mccprogrammer.extpulse.alerts.WeeklyReport.NewReview;
-import com.mccprogrammer.extpulse.alerts.WeeklyReport.StoreGain;
+import com.mccprogrammer.extpulse.alerts.SummaryReport.ExtensionPeriod;
+import com.mccprogrammer.extpulse.alerts.SummaryReport.Milestone;
+import com.mccprogrammer.extpulse.alerts.SummaryReport.NewReview;
+import com.mccprogrammer.extpulse.alerts.SummaryReport.StoreGain;
 
 import org.springframework.stereotype.Component;
 import org.thymeleaf.ITemplateEngine;
 import org.thymeleaf.context.Context;
 
 /**
- * The weekly summary as an HTML email (templates/mail/weekly-summary.html): the week's
- * gain up top, a bar per extension, the round numbers coming up and the new reviews.
- * Everything is worded here, so the template only places it; Thymeleaf escapes it, review
- * text included.
+ * A weekly or monthly summary as an HTML email (templates/mail/summary.html): the
+ * period's gain up top, a bar per extension, the round numbers coming up and the new
+ * reviews. Everything is worded here, so the template only places it; Thymeleaf escapes
+ * it, review text included.
  */
 @Component
-class WeeklySummaryMail {
+class SummaryMail {
 
 	/** Reviews shown in full; the rest are counted, with a link to the inbox. */
 	static final int MAX_REVIEWS = 5;
@@ -36,23 +36,32 @@ class WeeklySummaryMail {
 
 	private final AlertProperties properties;
 
-	WeeklySummaryMail(ITemplateEngine templates, AlertProperties properties) {
+	SummaryMail(ITemplateEngine templates, AlertProperties properties) {
 		this.templates = templates;
 		this.properties = properties;
 	}
 
-	String html(WeeklyReport report) {
+	String html(SummaryReport report) {
 		Context context = new Context(Locale.ENGLISH);
 		context.setVariable("title", report.title());
 		context.setVariable("preheader", preheader(report));
-		context.setVariable("dates", report.dates() + " " + report.sunday().getYear());
+		ReportPeriod period = report.period();
+		context.setVariable("report", period.monthly() ? "Monthly report" : "Weekly report");
+		context.setVariable("dates", period.fullName());
+		context.setVariable("when", period.when());
+		context.setVariable("bestDay", (report.bestDay() != null) ? report.bestDay().text() : null);
+		context.setVariable("noReviews", "No new reviews " + (period.monthly() ? period.when() : "this week") + ".");
+		context.setVariable("why",
+				period.monthly()
+						? "You get this on the 1st of every month because of a monthly summary alert in ExtPulse."
+						: "You get this every Monday because of a weekly summary alert in ExtPulse.");
 		context.setVariable("gain", AlertDetector.signed(report.gain()));
 		context.setVariable("gainColor", color(report.gain()));
 		BigDecimal percent = report.percent();
-		context.setVariable("percent", (percent != null) ? WeeklyReport.signedPercent(percent) : null);
-		context.setVariable("comparison", comparison(report.gain(), report.previousGain()));
-		context.setVariable("installs", WeeklyReport.format(report.installs()));
-		long biggest = report.extensions().stream().mapToLong(ExtensionWeek::gain).max().orElse(0);
+		context.setVariable("percent", (percent != null) ? SummaryReport.signedPercent(percent) : null);
+		context.setVariable("comparison", comparison(report.gain(), report.previousGain(), period.before()));
+		context.setVariable("installs", SummaryReport.format(report.installs()));
+		long biggest = report.extensions().stream().mapToLong(ExtensionPeriod::gain).max().orElse(0);
 		context.setVariable("rows", report.extensions().stream().map((week) -> Row.of(week, biggest)).toList());
 		context.setVariable("milestones", report.milestones().stream().map(MilestoneLine::of).toList());
 		context.setVariable("reviews", report.reviews().stream().limit(MAX_REVIEWS).map(ReviewLine::of).toList());
@@ -60,11 +69,11 @@ class WeeklySummaryMail {
 		context.setVariable("dashboardUrl", this.properties.appUrl().resolve("/app").toString());
 		context.setVariable("reviewsUrl", this.properties.appUrl().resolve("/app/reviews").toString());
 		context.setVariable("alertsUrl", this.properties.appUrl().resolve("/app/alerts").toString());
-		return this.templates.process("mail/weekly-summary", context);
+		return this.templates.process("mail/summary", context);
 	}
 
 	/** The line mail clients show next to the subject. */
-	private static String preheader(WeeklyReport report) {
+	private static String preheader(SummaryReport report) {
 		String lead = report.extensions()
 			.stream()
 			.filter((week) -> week.gain() > 0)
@@ -75,13 +84,15 @@ class WeeklySummaryMail {
 	}
 
 	/**
-	 * "▲ 12% more than the week before (+357)", or null without numbers that far back.
+	 * "▲ 12% more than the week before (+357)", "▼ 5% less than October (+1,520)", or
+	 * null without numbers that far back.
+	 * @param period the period before, as words: "the week before", "October"
 	 */
-	static Comparison comparison(long gain, Long previous) {
+	static Comparison comparison(long gain, Long previous, String period) {
 		if (previous == null) {
 			return null;
 		}
-		String before = " the week before (" + AlertDetector.signed(previous) + ")";
+		String before = " " + period + " (" + AlertDetector.signed(previous) + ")";
 		if (previous <= 0 || gain == previous) {
 			String text = (gain == previous) ? "Same as" + before
 					: ((gain > previous) ? "▲ Up from" : "▼ Down from") + before;
@@ -106,7 +117,7 @@ class WeeklySummaryMail {
 	record Row(String name, String installs, String gain, String gainColor, String stores, String change,
 			String changeColor, int bar) {
 
-		static Row of(ExtensionWeek week, long biggest) {
+		static Row of(ExtensionPeriod week, long biggest) {
 			String stores = (week.stores().size() > 1)
 					? String.join(" · ", week.stores().stream().map(Row::storeGain).toList()) : null;
 			String change = null;
@@ -114,14 +125,14 @@ class WeeklySummaryMail {
 			if (week.previousGain() != null) {
 				long difference = week.gain() - week.previousGain();
 				change = (difference == 0) ? "same as before"
-						: ((difference > 0) ? "▲ " + WeeklyReport.format(difference) + " more"
-								: "▼ " + WeeklyReport.format(-difference) + " fewer");
+						: ((difference > 0) ? "▲ " + SummaryReport.format(difference) + " more"
+								: "▼ " + SummaryReport.format(-difference) + " fewer");
 				changeColor = color(difference);
 			}
 			// A gain shows at least a sliver of bar; none or a loss shows none.
 			int bar = (week.gain() > 0 && biggest > 0) ? (int) Math.max(2, Math.round(week.gain() * 100.0 / biggest))
 					: 0;
-			return new Row(week.displayName(), WeeklyReport.format(week.installs()) + " installs",
+			return new Row(week.displayName(), SummaryReport.format(week.installs()) + " installs",
 					AlertDetector.signed(week.gain()), color(week.gain()), stores, change, changeColor, bar);
 		}
 
@@ -140,8 +151,8 @@ class WeeklySummaryMail {
 	record MilestoneLine(String name, String target, String toGo, String eta) {
 
 		static MilestoneLine of(Milestone milestone) {
-			return new MilestoneLine(milestone.displayName(), WeeklyReport.format(milestone.target()),
-					WeeklyReport.format(milestone.toGo()) + " to go", milestone.eta());
+			return new MilestoneLine(milestone.displayName(), SummaryReport.format(milestone.target()),
+					SummaryReport.format(milestone.toGo()) + " to go", milestone.eta());
 		}
 
 	}

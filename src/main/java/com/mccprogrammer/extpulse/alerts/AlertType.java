@@ -23,6 +23,9 @@ public enum AlertType {
 	/** Mondays: the week's gains and new reviews. */
 	WEEKLY_SUMMARY,
 
+	/** The 1st of each month: the month's gains, its best day and new reviews. */
+	MONTHLY_SUMMARY,
+
 	/**
 	 * An extension passes a round number of installs across its stores: every 100 up to
 	 * 1,000, every 1,000 up to 100,000, then every 10,000.

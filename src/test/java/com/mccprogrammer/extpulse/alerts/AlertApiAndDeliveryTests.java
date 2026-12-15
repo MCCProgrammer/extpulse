@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = { "extpulse.collection.cron=-", "extpulse.alerts.delivery-cron=-",
-		"extpulse.alerts.weekly-summary-cron=-" })
+		"extpulse.alerts.weekly-summary-cron=-", "extpulse.alerts.monthly-summary-cron=-" })
 @AutoConfigureMockMvc
 class AlertApiAndDeliveryTests {
 

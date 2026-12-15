@@ -5,6 +5,7 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -76,7 +77,7 @@ class AlertService {
 		senders.forEach((sender) -> this.senders.put(sender.channel(), sender));
 	}
 
-	/** Checks every rule but the weekly summary; returns how many new alerts it found. */
+	/** Checks every rule but the summaries; returns how many new alerts it found. */
 	int evaluate() {
 		Instant now = this.clock.instant();
 		LocalDate today = LocalDate.now(this.clock);
@@ -92,7 +93,13 @@ class AlertService {
 	/** The summary of last week (Monday to Sunday, in extpulse.zone). */
 	int weeklySummary() {
 		LocalDate thisMonday = LocalDate.now(this.clock).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-		return addAll(this.detector.weeklySummaries(thisMonday.minusWeeks(1), this.clock.getZone()));
+		return addAll(this.detector.summaries(ReportPeriod.week(thisMonday.minusWeeks(1)), this.clock.getZone()));
+	}
+
+	/** The summary of last month (in extpulse.zone). */
+	int monthlySummary() {
+		YearMonth lastMonth = YearMonth.now(this.clock).minusMonths(1);
+		return addAll(this.detector.summaries(ReportPeriod.month(lastMonth), this.clock.getZone()));
 	}
 
 	private int addAll(List<Detection> found) {
