@@ -55,6 +55,24 @@ class ChromeWebStoreSourceTests {
 	}
 
 	@Test
+	void aProfileHasTheItemsNameButNoPublisher() {
+		stubPage(DIRECTORS_CUT, "chrome-web-store/" + DIRECTORS_CUT + ".html");
+
+		assertThat(this.source.fetchProfile(DIRECTORS_CUT)).isEqualTo(new ListingProfile(
+				"Director’s Cut for Letterboxd", null, chromeWebStore.baseUrl() + "/detail/" + DIRECTORS_CUT,
+				new ListingStats(8, new BigDecimal("5.00"), 2, "1.0.1")));
+	}
+
+	@Test
+	void anUnknownItemHasNoProfile() {
+		String unknown = "b".repeat(32);
+		stubPage(unknown, "chrome-web-store/not-found.html");
+
+		assertThatThrownBy(() -> this.source.fetchProfile(unknown)).isInstanceOf(ListingNotFoundException.class);
+		assertThatThrownBy(() -> this.source.fetchProfile("not an id")).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
 	void anUnknownItemIsNotFound() {
 		String unknown = "a".repeat(32);
 		stubPage(unknown, "chrome-web-store/not-found.html");

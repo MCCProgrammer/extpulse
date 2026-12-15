@@ -72,9 +72,26 @@ class MarketplaceSource implements StoreSource {
 
 	@Override
 	public ListingStats fetchStats(String externalId) {
-		Extension extension = query(BY_EXTENSION_NAME, externalId, 1).stream()
+		return stats(extension(externalId));
+	}
+
+	@Override
+	public ListingProfile fetchProfile(String externalId) {
+		Extension extension = extension(externalId);
+		Publisher publisher = extension.publisher();
+		String publisherName = (publisher == null) ? null
+				: (publisher.displayName() != null) ? publisher.displayName() : publisher.publisherName();
+		return new ListingProfile(extension.displayName(), publisherName,
+				this.baseUrl + "/items?itemName=" + externalId, stats(extension));
+	}
+
+	private Extension extension(String externalId) {
+		return query(BY_EXTENSION_NAME, externalId, 1).stream()
 			.findFirst()
 			.orElseThrow(() -> new ListingNotFoundException(store(), externalId));
+	}
+
+	private static ListingStats stats(Extension extension) {
 		// A statistic is missing, not zero, while nobody has rated or installed yet.
 		BigDecimal ratingAvg = extension.statistic("averagerating") != null
 				? BigDecimal.valueOf(extension.statistic("averagerating")) : null;
@@ -202,7 +219,7 @@ class MarketplaceSource implements StoreSource {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
-	record Publisher(String publisherName) {
+	record Publisher(String publisherName, String displayName) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)

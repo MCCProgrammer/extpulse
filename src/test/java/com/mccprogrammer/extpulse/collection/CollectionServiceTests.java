@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.mccprogrammer.extpulse.TestcontainersConfiguration;
+import com.mccprogrammer.extpulse.catalog.Competitors;
 import com.mccprogrammer.extpulse.catalog.ListingRepository;
 import com.mccprogrammer.extpulse.reviews.ReviewWriter;
 import com.mccprogrammer.extpulse.store.ListingStats;
@@ -43,6 +44,9 @@ class CollectionServiceTests {
 	private ListingRepository listings;
 
 	@Autowired
+	private Competitors competitors;
+
+	@Autowired
 	private CollectionRunRepository runs;
 
 	@Autowired
@@ -62,6 +66,8 @@ class CollectionServiceTests {
 
 	private long marketplaceListing;
 
+	private long extension;
+
 	private long openVsxListing;
 
 	@BeforeEach
@@ -77,6 +83,29 @@ class CollectionServiceTests {
 				+ ", 'VS_MARKETPLACE', 'MCCProgrammer.diff-checker') RETURNING id");
 		this.openVsxListing = id("INSERT INTO listings (extension_id, store, external_id) VALUES (" + extension
 				+ ", 'OPEN_VSX', 'MCCProgrammer/diff-checker') RETURNING id");
+		this.extension = extension;
+	}
+
+	@Test
+	void competitorsGetTheirNumbersWithoutCountingInTheRun() {
+		long onMarketplace = competitor("VS_MARKETPLACE", "someone.differ");
+		long onOpenVsx = competitor("OPEN_VSX", "someone/differ");
+		this.marketplace.answers(new ListingStats(5000, new BigDecimal("4.50"), 12, "2.0.0"));
+		this.openVsx.fails(new StoreException(Store.OPEN_VSX, "down"));
+
+		CollectionRun run = collectAt(MORNING);
+
+		// Only the own Open VSX listing counts as a failure.
+		assertThat(run.getListingsSucceeded()).isEqualTo(1);
+		assertThat(run.getListingsFailed()).isEqualTo(1);
+		assertThat(this.jdbc.sql("""
+				SELECT competitor_id, taken_on::text, installs, rating_avg::text, rating_count, version
+				FROM competitor_snapshots ORDER BY competitor_id""").query().listOfRows())
+			.containsExactly(Map.of("competitor_id", onMarketplace, "taken_on", "2026-10-26", "installs", 5000L,
+					"rating_avg", "4.50", "rating_count", 12, "version", "2.0.0"));
+		assertThat(this.meters.counter("extpulse.collection.competitors", "store", "OPEN_VSX", "outcome", "failed")
+			.count()).isEqualTo(1);
+		assertThat(onOpenVsx).isPositive();
 	}
 
 	@Test
@@ -246,8 +275,8 @@ class CollectionServiceTests {
 	private CollectionRun collectAt(Instant now) {
 		ResilientStoreCalls calls = new ResilientStoreCalls(
 				new CollectionProperties(2, Duration.ofMillis(1), Duration.ofMillis(1)));
-		CollectionService service = new CollectionService(this.listings, this.runs, this.snapshots, this.reviews, calls,
-				List.of(this.marketplace, this.openVsx), Clock.fixed(now, LISBON), (event) -> {
+		CollectionService service = new CollectionService(this.listings, this.competitors, this.runs, this.snapshots,
+				this.reviews, calls, List.of(this.marketplace, this.openVsx), Clock.fixed(now, LISBON), (event) -> {
 				}, this.meters);
 		return service.collect();
 	}
@@ -260,6 +289,12 @@ class CollectionServiceTests {
 			.param("listing", listing)
 			.query()
 			.listOfRows();
+	}
+
+	private long competitor(String store, String externalId) {
+		return id("INSERT INTO competitors (extension_id, store, external_id, display_name, url) VALUES ("
+				+ this.extension + ", '" + store + "', '" + externalId
+				+ "', 'Differ', 'https://example.com') RETURNING id");
 	}
 
 	private long id(String sql) {

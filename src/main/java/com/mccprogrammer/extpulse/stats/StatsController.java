@@ -6,6 +6,7 @@ import java.util.Locale;
 
 import com.mccprogrammer.extpulse.ApiProblem;
 import com.mccprogrammer.extpulse.auth.AuthenticatedAccount;
+import com.mccprogrammer.extpulse.stats.Standings.Standing;
 import com.mccprogrammer.extpulse.stats.StatsService.ExtensionOverview;
 import com.mccprogrammer.extpulse.stats.StatsService.Granularity;
 import com.mccprogrammer.extpulse.stats.StatsService.Series;
@@ -24,8 +25,11 @@ class StatsController {
 
 	private final StatsService stats;
 
-	StatsController(StatsService stats) {
+	private final Standings standings;
+
+	StatsController(StatsService stats, Standings standings) {
 		this.stats = stats;
+		this.standings = standings;
 	}
 
 	/**
@@ -60,6 +64,15 @@ class StatsController {
 		return this.stats.forecast(AuthenticatedAccount.id(token), id, goal)
 			.orElseThrow(() -> ApiProblem.of(HttpStatus.UNPROCESSABLE_CONTENT,
 					"Not enough days collected yet: a forecast needs " + Forecast.MIN_DAYS));
+	}
+
+	/**
+	 * Where the extension stands among its competitors on each store they are on: every
+	 * listing by installs, with the last 7 and 30 days' gains, and your place.
+	 */
+	@GetMapping("/api/extensions/{id}/competitors")
+	List<Standing> competitors(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
+		return this.standings.of(AuthenticatedAccount.id(token), id);
 	}
 
 	private static Granularity granularity(String value) {

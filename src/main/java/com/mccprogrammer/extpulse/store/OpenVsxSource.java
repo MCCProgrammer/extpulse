@@ -63,7 +63,19 @@ class OpenVsxSource implements StoreSource {
 	@Override
 	public ListingStats fetchStats(String externalId) {
 		String[] parts = namespaceAndName(externalId);
+		return stats(extension(parts[0], parts[1]));
+	}
+
+	@Override
+	public ListingProfile fetchProfile(String externalId) {
+		String[] parts = namespaceAndName(externalId);
 		Extension extension = extension(parts[0], parts[1]);
+		return new ListingProfile((extension.displayName() != null) ? extension.displayName() : extension.name(),
+				(extension.namespaceDisplayName() != null) ? extension.namespaceDisplayName() : extension.namespace(),
+				this.baseUrl + "/extension/" + extension.namespace() + "/" + extension.name(), stats(extension));
+	}
+
+	private static ListingStats stats(Extension extension) {
 		BigDecimal ratingAvg = (extension.averageRating() != null) ? BigDecimal.valueOf(extension.averageRating())
 				: null;
 		return new ListingStats(orZero(extension.downloadCount()), ratingAvg, (int) orZero(extension.reviewCount()),
@@ -151,8 +163,8 @@ class OpenVsxSource implements StoreSource {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
-	record Extension(String namespace, String name, String displayName, String version, Long downloadCount,
-			Double averageRating, Integer reviewCount) {
+	record Extension(String namespace, String namespaceDisplayName, String name, String displayName, String version,
+			Long downloadCount, Double averageRating, Integer reviewCount) {
 	}
 
 }

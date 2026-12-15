@@ -14,7 +14,11 @@ public class TestcontainersConfiguration {
 	// a test can't assume an empty database: each one deletes what it relies on first.
 	// Same version as compose.yaml, so tests run against the database used in
 	// development.
-	private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(DockerImageName.parse("postgres:17"));
+	// Every context also keeps its own pool of 10 connections open, so the default limit
+	// of 100 runs out once there are about ten contexts: then a test waits for a
+	// connection that never comes.
+	private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(DockerImageName.parse("postgres:17"))
+		.withCommand("postgres", "-c", "max_connections=400");
 
 	// destroyMethod = "": the first context to close must not stop the container the
 	// others still use. Testcontainers removes it when the test run ends.

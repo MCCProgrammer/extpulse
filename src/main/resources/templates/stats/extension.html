@@ -19,6 +19,8 @@
 			</nav>
 		</div>
 
+		<div th:replace="~{fragments :: flash}"></div>
+
 		<div class="tiles" th:if="${overview != null}">
 			<div class="tile">
 				<div class="tile-label">Installs, all stores</div>
@@ -184,6 +186,69 @@
 				</table>
 			</div>
 		</th:block>
+
+		<h2 id="competitors">Competitors</h2>
+		<p class="muted" th:if="${standings.isEmpty()}">
+			Follow other publishers' extensions to see where yours stands on each store. Their numbers are collected
+			every day with yours.
+		</p>
+		<div class="card standing" th:each="standing : ${standings}">
+			<h3 th:text="${standing.store().displayName()}">VS Code Marketplace</h3>
+			<p class="standing-summary" th:text="${standing.summary()}">#2 of 5 by installs</p>
+			<div class="table-wrap">
+				<table>
+					<thead>
+						<tr>
+							<th scope="col" class="num">#</th>
+							<th scope="col">Extension</th>
+							<th scope="col" class="num">Installs</th>
+							<th scope="col" class="num">Last 7 days</th>
+							<th scope="col" class="num">Last 30 days</th>
+							<th scope="col" class="num">Rating</th>
+							<th scope="col"><span class="muted">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr th:each="entry, it : ${standing.entries()}" th:classappend="${entry.you()} ? 'you'">
+							<td class="num" th:text="${it.count}">1</td>
+							<td>
+								<a th:if="${entry.url() != null}" th:href="${entry.url()}" rel="noopener" th:text="${entry.name()}">Name</a>
+								<span th:unless="${entry.url() != null}" th:text="${entry.name()}">Name</span>
+								<span class="chip" th:if="${entry.you()}">You</span>
+								<div class="muted" th:if="${entry.publisher() != null}" th:text="${entry.publisher()}">publisher</div>
+							</td>
+							<td class="num"
+								th:text="${entry.installs() == null} ? '–' : ${#numbers.formatInteger(entry.installs(), 1, 'COMMA')}">0</td>
+							<td th:replace="~{stats/parts :: gain(${entry.weekGain()})}">+0</td>
+							<td th:replace="~{stats/parts :: gain(${entry.monthGain()})}">+0</td>
+							<td class="num"
+								th:text="${entry.ratingAvg() == null} ? '–' : ${#numbers.formatDecimal(entry.ratingAvg(), 1, 1, 'POINT')} + ' (' + ${entry.ratingCount()} + ')'">
+								4.5 (2)</td>
+							<td>
+								<form class="inline-form" method="post" th:unless="${entry.you()}"
+									th:action="@{/app/extensions/{id}/competitors/{c}/remove(id=${series.extensionId()},c=${entry.competitorId()})}">
+									<button class="link" type="submit" th:attr="aria-label='Stop following ' + ${entry.name()}">Remove</button>
+								</form>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+		<div class="card">
+			<form class="row" method="post" th:action="@{/app/extensions/{id}/competitors(id=${series.extensionId()})}">
+				<label>Store
+					<select name="store" required>
+						<option th:each="store : ${stores}" th:value="${store.name()}" th:text="${store.displayName()}">Store</option>
+					</select>
+				</label>
+				<label class="grow">ID or page address
+					<input name="idOrAddress" required maxlength="500"
+						placeholder="yzhang.markdown-all-in-one, or https://marketplace.visualstudio.com/items?itemName=...">
+				</label>
+				<button type="submit">Add competitor</button>
+			</form>
+		</div>
 
 		<h2>Badge</h2>
 		<div class="card">

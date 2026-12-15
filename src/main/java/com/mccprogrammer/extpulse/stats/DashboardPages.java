@@ -10,6 +10,7 @@ import com.mccprogrammer.extpulse.auth.SignedInUser;
 import com.mccprogrammer.extpulse.stats.StatsService.ExtensionOverview;
 import com.mccprogrammer.extpulse.stats.StatsService.Granularity;
 import com.mccprogrammer.extpulse.stats.StatsService.Series;
+import com.mccprogrammer.extpulse.store.Store;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -31,10 +32,13 @@ class DashboardPages {
 
 	private final PublicProfiles profiles;
 
+	private final Standings standings;
+
 	private final Clock clock;
 
-	DashboardPages(StatsService stats, PublicProfiles profiles, Clock clock) {
+	DashboardPages(StatsService stats, Standings standings, PublicProfiles profiles, Clock clock) {
 		this.stats = stats;
+		this.standings = standings;
 		this.profiles = profiles;
 		this.clock = clock;
 	}
@@ -69,6 +73,8 @@ class DashboardPages {
 					.orElse(null));
 		model.addAttribute("forecast", this.stats.forecast(user.id(), id, validGoal(goal)).orElse(null));
 		model.addAttribute("goal", validGoal(goal));
+		model.addAttribute("standings", this.standings.of(user.id(), id));
+		model.addAttribute("stores", Store.values());
 		model.addAttribute("installsChart", StatsCharts.installs(series.points()));
 		model.addAttribute("gainsChart", StatsCharts.gains(series.points()));
 		model.addAttribute("frame", StatsCharts.FRAME);
