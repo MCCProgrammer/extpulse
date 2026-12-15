@@ -188,8 +188,20 @@ class ChromeWebStoreSource implements StoreSource {
 		return from.resolve(encoded.toString());
 	}
 
+	/** The page doesn't name the publisher in a way worth parsing: that stays empty. */
+	@Override
+	public ListingProfile fetchProfile(String externalId) {
+		checkItemId(externalId);
+		Document page = Jsoup.parse(page(externalId, "?hl=en"));
+		ListingStats stats = parse(externalId, page);
+		return new ListingProfile(page.selectFirst("h1").text(), null, this.baseUrl + "/detail/" + externalId, stats);
+	}
+
 	private ListingStats parse(String externalId, String html) {
-		Document page = Jsoup.parse(html);
+		return parse(externalId, Jsoup.parse(html));
+	}
+
+	private ListingStats parse(String externalId, Document page) {
 		// An unknown ID still answers 200, with a generic page that has no item title.
 		if (page.selectFirst("h1") == null) {
 			throw new ListingNotFoundException(store(), externalId);

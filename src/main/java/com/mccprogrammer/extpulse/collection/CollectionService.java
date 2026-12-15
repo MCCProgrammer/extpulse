@@ -6,6 +6,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+import com.mccprogrammer.extpulse.catalog.Competitor;
+import com.mccprogrammer.extpulse.catalog.Competitors;
 import com.mccprogrammer.extpulse.catalog.Listing;
 import com.mccprogrammer.extpulse.catalog.ListingRepository;
 import com.mccprogrammer.extpulse.reviews.ReviewWriter;
@@ -22,7 +24,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 /**
- * Collects today's snapshot and the reviews of every listing, and records the run.
+ * Collects today's snapshot and the reviews of every listing, and records the run; then
+ * the day's numbers of every competitor, which the run doesn't count.
  */
 @Service
 public class CollectionService {
@@ -32,6 +35,8 @@ public class CollectionService {
 	private static final int MAX_MESSAGE_LENGTH = 500;
 
 	private final ListingRepository listings;
+
+	private final Competitors competitors;
 
 	private final CollectionRunRepository runs;
 
@@ -49,10 +54,11 @@ public class CollectionService {
 
 	private final MeterRegistry meters;
 
-	CollectionService(ListingRepository listings, CollectionRunRepository runs, SnapshotWriter snapshots,
-			ReviewWriter reviews, ResilientStoreCalls calls, List<StoreSource> sources, Clock clock,
-			ApplicationEventPublisher events, MeterRegistry meters) {
+	CollectionService(ListingRepository listings, Competitors competitors, CollectionRunRepository runs,
+			SnapshotWriter snapshots, ReviewWriter reviews, ResilientStoreCalls calls, List<StoreSource> sources,
+			Clock clock, ApplicationEventPublisher events, MeterRegistry meters) {
 		this.listings = listings;
+		this.competitors = competitors;
 		this.runs = runs;
 		this.snapshots = snapshots;
 		this.reviews = reviews;
@@ -83,8 +89,10 @@ public class CollectionService {
 			for (Listing listing : all) {
 				collect(run, listing, today);
 			}
+			collectCompetitors(today);
 			run.finish(this.clock.instant());
 			CollectionRun finished = this.runs.save(run);
+
 			logger.info("Collection run {} {}: {} collected, {} failed", finished.getId(), finished.getStatus(),
 					finished.getListingsSucceeded(), finished.getListingsFailed());
 			timer.stop(this.meters.timer("extpulse.collection.duration", "status", finished.getStatus().name()));
@@ -116,6 +124,28 @@ public class CollectionService {
 			run.failed(new CollectionError(listing.getId(), listing.getStore(), listing.getExternalId(),
 					message(step, ex)));
 			count(listing, "failed");
+		}
+	}
+
+	/**
+	 * Today's numbers of every competitor, without reviews. A failure is logged and
+	 * counted, never part of the run: the run is about the user's own listings.
+	 */
+	private void collectCompetitors(LocalDate today) {
+		for (Competitor competitor : this.competitors.all()) {
+			String outcome = "collected";
+			try {
+				this.competitors.saveSnapshot(competitor.id(), today,
+						this.calls.fetchStats(this.sources.get(competitor.store()), competitor.externalId()));
+			}
+			catch (RuntimeException ex) {
+				logger.warn("Competitor {} on {} failed: {}", competitor.externalId(), competitor.store(),
+						ex.getMessage());
+				outcome = "failed";
+			}
+			this.meters
+				.counter("extpulse.collection.competitors", "store", competitor.store().name(), "outcome", outcome)
+				.increment();
 		}
 	}
 

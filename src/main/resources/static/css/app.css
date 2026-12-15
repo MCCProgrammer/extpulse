@@ -657,3 +657,22 @@ details summary {
 tr.goal td {
 	background: var(--surface-2);
 }
+
+/* Competitors: your row stands out in each store's table. */
+.standing h3 {
+	margin: 0;
+}
+
+.standing-summary {
+	margin: 4px 0 12px;
+	color: var(--text-2);
+}
+
+tr.you td {
+	background: var(--surface-2);
+	font-weight: 600;
+}
+
+form.row label.grow {
+	flex: 1 1 280px;
+}

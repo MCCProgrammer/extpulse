@@ -63,6 +63,15 @@ class OpenVsxSourceTests {
 	}
 
 	@Test
+	void aProfileNamesTheExtensionAndItsNamespace() {
+		stub("/api/redhat/java", 200, "open-vsx/redhat-java.json");
+
+		assertThat(this.source.fetchProfile("redhat/java")).isEqualTo(new ListingProfile(
+				"Language Support for Java(TM) by Red Hat", "Red Hat", openVsx.baseUrl() + "/extension/redhat/java",
+				new ListingStats(46993751, new BigDecimal("5.00"), 16, "1.59.2026102408")));
+	}
+
+	@Test
 	void anUnknownExtensionIsNotFound() {
 		stub("/api/MCCProgrammer/does-not-exist", 404, "open-vsx/not-found.json");
 

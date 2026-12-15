@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import com.mccprogrammer.extpulse.store.DiscoveredListing;
+import com.mccprogrammer.extpulse.store.ListingProfile;
 import com.mccprogrammer.extpulse.store.ListingStats;
 import com.mccprogrammer.extpulse.store.Store;
 import com.mccprogrammer.extpulse.store.StoreReview;
@@ -71,6 +72,12 @@ class FakeStoreSource implements StoreSource {
 
 	List<Long> callTimesNanos() {
 		return this.callTimesNanos;
+	}
+
+	@Override
+	public ListingProfile fetchProfile(String externalId) {
+		return new ListingProfile("Fake " + externalId, "Fake", "https://example.com/" + externalId,
+				fetchStats(externalId));
 	}
 
 	@Override

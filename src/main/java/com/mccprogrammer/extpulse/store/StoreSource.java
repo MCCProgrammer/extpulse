@@ -26,6 +26,15 @@ public interface StoreSource {
 	ListingStats fetchStats(String externalId);
 
 	/**
+	 * The listing's name, publisher and page, with what {@link #fetchStats} gives.
+	 * @param externalId the listing's ID on this store
+	 * @throws ListingNotFoundException if the store doesn't have it
+	 * @throws StoreException if the store can't be reached or answers in an unexpected
+	 * way
+	 */
+	ListingProfile fetchProfile(String externalId);
+
+	/**
 	 * The listing's latest reviews, up to 100, without deleted or hidden ones.
 	 * @throws ListingNotFoundException if the store doesn't have the listing
 	 * @throws StoreException if the store can't be reached or answers in an unexpected

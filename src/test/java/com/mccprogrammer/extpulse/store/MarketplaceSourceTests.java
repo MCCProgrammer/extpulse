@@ -63,6 +63,15 @@ class MarketplaceSourceTests {
 	}
 
 	@Test
+	void aProfileNamesTheListingAndItsPublisher() {
+		stubQuery(7, "MCCProgrammer.diff-checker", "marketplace/diff-checker.json");
+
+		assertThat(this.source.fetchProfile("MCCProgrammer.diff-checker")).isEqualTo(new ListingProfile("Diff Checker",
+				"MCCProgrammer", marketplace.baseUrl() + "/items?itemName=MCCProgrammer.diff-checker",
+				new ListingStats(1764, new BigDecimal("1.00"), 1, "0.3.0")));
+	}
+
+	@Test
 	void anExtensionWithoutRatingsHasNoAverage() {
 		stubQuery(7, "MCCProgrammer.debug-dataStructures-visualizer-extension",
 				"marketplace/debug-dataStructures-visualizer-extension.json");
