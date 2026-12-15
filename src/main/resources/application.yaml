@@ -23,6 +23,13 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+  # What extensions declare (tags, package.json), read from the stores when comparing
+  # with competitors: kept for 12 hours, so opening the page again doesn't ask again.
+  cache:
+    cache-names: listing-features
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=12h
+
   # Alert emails. In development they go to Mailpit from compose.yaml; production sets
   # SPRING_MAIL_HOST, _PORT, _USERNAME and _PASSWORD (for example, Amazon SES over SMTP).
   mail:

@@ -20,6 +20,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -69,6 +70,56 @@ class MarketplaceSourceTests {
 		assertThat(this.source.fetchProfile("MCCProgrammer.diff-checker")).isEqualTo(new ListingProfile("Diff Checker",
 				"MCCProgrammer", marketplace.baseUrl() + "/items?itemName=MCCProgrammer.diff-checker",
 				new ListingStats(1764, new BigDecimal("1.00"), 1, "0.3.0")));
+	}
+
+	@Test
+	void featuresComeFromTheListingAndItsPackageJson() {
+		stubQuery(7, "someone.markdown-helper", "marketplace/features-markdown-helper.json");
+		marketplace.stubFor(get(
+				"/_apis/public/gallery/publisher/someone/extension/markdown-helper/latest/assetbyname/Microsoft.VisualStudio.Code.Manifest")
+			.willReturn(aResponse().withHeader("Content-Type", "application/json")
+				.withBodyFile("marketplace/manifest-markdown-helper.json")));
+
+		ListingFeatures features = this.source.fetchFeatures("someone.markdown-helper").orElseThrow();
+
+		assertThat(features.version()).isEqualTo("3.6.3");
+		assertThat(features.updatedOn()).isEqualTo(java.time.LocalDate.parse("2026-11-20"));
+		assertThat(features.categories()).containsExactly("Formatters", "Programming Languages");
+		assertThat(features.tags()).containsExactly("markdown", "toc");
+		assertThat(features.commands()).containsExactly("Toc create", "Toc add sec numbers", "Print to HTML");
+		assertThat(features.settings()).isEqualTo(3);
+		assertThat(features.keybindings()).isEqualTo(2);
+		assertThat(features.languages()).isEqualTo(1);
+		assertThat(features.snippets()).isEqualTo(1);
+		assertThat(features.themes()).isEqualTo(2);
+		assertThat(features.views()).isEqualTo(3);
+	}
+
+	@Test
+	void thePackageJsonRedirectIsFollowedOnceAndAnEmptyOneIsAnError() {
+		stubQuery(7, "someone.markdown-helper", "marketplace/features-markdown-helper.json");
+		marketplace.stubFor(get(urlPathMatching("/_apis/public/gallery/publisher/.*"))
+			.willReturn(aResponse().withStatus(302).withHeader("Location", "/cdn/someone/package.json")));
+		marketplace.stubFor(
+				get("/cdn/someone/package.json").willReturn(aResponse().withHeader("Content-Type", "application/json")
+					.withBodyFile("marketplace/manifest-markdown-helper.json")));
+
+		assertThat(this.source.fetchFeatures("someone.markdown-helper").orElseThrow().commands()).hasSize(3);
+
+		marketplace.stubFor(get("/cdn/someone/package.json").willReturn(aResponse().withStatus(200)));
+		assertThatThrownBy(() -> this.source.fetchFeatures("someone.markdown-helper"))
+			.isInstanceOf(StoreException.class)
+			.hasMessageContaining("without it");
+	}
+
+	@Test
+	void aMissingPackageJsonIsAStoreException() {
+		stubQuery(7, "someone.markdown-helper", "marketplace/features-markdown-helper.json");
+		marketplace.stubFor(
+				get(urlPathMatching("/_apis/public/gallery/publisher/.*")).willReturn(aResponse().withStatus(500)));
+
+		assertThatThrownBy(() -> this.source.fetchFeatures("someone.markdown-helper"))
+			.isInstanceOf(StoreException.class);
 	}
 
 	@Test

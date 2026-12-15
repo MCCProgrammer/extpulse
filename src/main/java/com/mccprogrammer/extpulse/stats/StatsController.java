@@ -6,10 +6,12 @@ import java.util.Locale;
 
 import com.mccprogrammer.extpulse.ApiProblem;
 import com.mccprogrammer.extpulse.auth.AuthenticatedAccount;
+import com.mccprogrammer.extpulse.stats.FeatureComparison.Comparison;
 import com.mccprogrammer.extpulse.stats.Standings.Standing;
 import com.mccprogrammer.extpulse.stats.StatsService.ExtensionOverview;
 import com.mccprogrammer.extpulse.stats.StatsService.Granularity;
 import com.mccprogrammer.extpulse.stats.StatsService.Series;
+import com.mccprogrammer.extpulse.store.Store;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -27,9 +29,12 @@ class StatsController {
 
 	private final Standings standings;
 
-	StatsController(StatsService stats, Standings standings) {
+	private final FeatureComparison features;
+
+	StatsController(StatsService stats, Standings standings, FeatureComparison features) {
 		this.stats = stats;
 		this.standings = standings;
+		this.features = features;
 	}
 
 	/**
@@ -73,6 +78,17 @@ class StatsController {
 	@GetMapping("/api/extensions/{id}/competitors")
 	List<Standing> competitors(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
 		return this.standings.of(AuthenticatedAccount.id(token), id);
+	}
+
+	/**
+	 * What your extension and its competitors on a VS Code store (VS_MARKETPLACE or
+	 * OPEN_VSX) declare: categories, tags, commands, settings and other contributions,
+	 * and the tags and categories they use that you don't. Read from the stores, kept for
+	 * 12 hours.
+	 */
+	@GetMapping("/api/extensions/{id}/competitors/features")
+	Comparison features(@AuthenticationPrincipal Jwt token, @PathVariable long id, @RequestParam Store store) {
+		return this.features.of(AuthenticatedAccount.id(token), id, store);
 	}
 
 	private static Granularity granularity(String value) {

@@ -676,3 +676,32 @@ tr.you td {
 form.row label.grow {
 	flex: 1 1 280px;
 }
+
+/* Comparing features: the row names stay readable, your column stands out. */
+table.compare th[scope="row"] {
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+table.compare td,
+table.compare th[scope="col"] {
+	min-width: 140px;
+	vertical-align: top;
+}
+
+table.compare .you {
+	background: var(--surface-2);
+}
+
+details.card summary {
+	cursor: pointer;
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+
+ul.commands {
+	columns: 2 220px;
+	margin: 12px 0 0;
+	padding-left: 18px;
+}
