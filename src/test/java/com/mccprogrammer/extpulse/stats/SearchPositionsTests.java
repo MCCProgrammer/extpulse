@@ -101,10 +101,10 @@ class SearchPositionsTests {
 			.andExpect(jsonPath("$[1].top[*].position").value(contains(1, 2, 3)))
 			.andExpect(jsonPath("$[1].top[*].competitor").value(contains(false, true, false)))
 			.andExpect(jsonPath("$[1].top[*].you").value(contains(false, false, true)));
-		page().andExpect(
-				content().string(allOf(containsString("#3"), containsString("of 9,500 results"), containsString("▲ 3"),
-						containsString("Not in the first 100"), containsString("Matt Bierner · 821,554 installs"),
-						containsString(">Competitor</span>"), containsString("Who comes first"), containsString("Follow term"))));
+		page().andExpect(content().string(allOf(containsString("#3"), containsString("of 9,500 results"),
+				containsString("▲ 3"), containsString("Not in the first 100"),
+				containsString("Matt Bierner · 821,554 installs"), containsString(">Competitor</span>"),
+				containsString("Who comes first"), containsString("Follow term"))));
 	}
 
 	@Test
