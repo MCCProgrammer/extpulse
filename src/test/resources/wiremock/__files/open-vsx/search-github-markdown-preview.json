@@ -1,0 +1,78 @@
+{
+ "offset": 0,
+ "totalSize": 3002,
+ "extensions": [
+  {
+   "namespace": "MCCProgrammer",
+   "name": "github-style-markdown-preview",
+   "displayName": "GitHub Style Markdown Preview",
+   "downloadCount": 3285,
+   "version": "0.0.7",
+   "averageRating": null,
+   "reviewCount": null
+  },
+  {
+   "namespace": "shd101wyy",
+   "name": "markdown-preview-enhanced",
+   "displayName": "Markdown Preview Enhanced",
+   "downloadCount": 2701942,
+   "version": "0.8.42",
+   "averageRating": 5.0,
+   "reviewCount": 4
+  },
+  {
+   "namespace": "braebo",
+   "name": "github-flavored-markdown-preview",
+   "displayName": "VSCode Github Flavored Markdown Preview",
+   "downloadCount": 2127,
+   "version": "0.1.0",
+   "averageRating": null,
+   "reviewCount": null
+  },
+  {
+   "namespace": "markdown-inline-preview",
+   "name": "markdown-inline-preview",
+   "displayName": "Markdown Inline Preview",
+   "downloadCount": 205240,
+   "version": "3.3.10",
+   "averageRating": 1.0,
+   "reviewCount": 2
+  },
+  {
+   "namespace": "yss-tazawa",
+   "name": "plantuml-markdown-preview",
+   "displayName": "PlantUML Markdown Preview",
+   "downloadCount": 65252,
+   "version": "0.9.14",
+   "averageRating": 5.0,
+   "reviewCount": 1
+  },
+  {
+   "namespace": "bowlerr",
+   "name": "offline-markdown-preview",
+   "displayName": "Offline Markdown Preview",
+   "downloadCount": 70525,
+   "version": "0.5.4",
+   "averageRating": null,
+   "reviewCount": null
+  },
+  {
+   "namespace": "bierner",
+   "name": "markdown-mermaid",
+   "displayName": "Markdown Preview Mermaid Support",
+   "downloadCount": 962930,
+   "version": "1.32.1",
+   "averageRating": 5.0,
+   "reviewCount": 5
+  },
+  {
+   "namespace": "crackitty",
+   "name": "github-markdown-alerts",
+   "displayName": "GitHub markdown alerts",
+   "downloadCount": 1445,
+   "version": "1.0.2",
+   "averageRating": null,
+   "reviewCount": null
+  }
+ ]
+}

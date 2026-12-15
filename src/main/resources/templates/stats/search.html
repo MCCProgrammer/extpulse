@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments :: head('Search')}"></head>
+
+<body>
+	<header th:replace="~{fragments :: topbar('search')}"></header>
+	<main>
+		<div class="page-head">
+			<div>
+				<h1>Search</h1>
+				<p class="lede">What people see when they search a store now, with your extensions marked.</p>
+			</div>
+		</div>
+
+		<div class="card">
+			<form class="row" method="get" action="/app/search">
+				<label>Store
+					<select name="store">
+						<option th:each="s : ${stores}" th:value="${s.name()}" th:text="${s.displayName()}"
+							th:selected="${s == store}">Store</option>
+					</select>
+				</label>
+				<label class="grow">Words
+					<input name="q" type="search" maxlength="100" th:value="${q}" placeholder="markdown preview" autofocus>
+				</label>
+				<button type="submit">Search</button>
+			</form>
+		</div>
+
+		<div th:replace="~{fragments :: flash}"></div>
+
+		<th:block th:if="${search != null}">
+			<p class="lede"
+				th:text="${#numbers.formatInteger(search.total(), 1, 'COMMA')} + (${search.total() == 1} ? ' result' : ' results') + ' for “' + ${search.term()} + '” on ' + ${search.store().displayName()} + '; the first ' + ${search.results().size()} + ' below.'">
+				11,040 results</p>
+
+			<h2 th:unless="${search.yours().isEmpty()}">Your extensions</h2>
+			<div class="card" th:unless="${search.yours().isEmpty()}">
+				<div class="table-wrap">
+					<table>
+						<tbody>
+							<tr th:each="y : ${search.yours()}">
+								<td><a th:href="@{/app/extensions/{id}(id=${y.extensionId()})}" th:text="${y.displayName()}">Markify</a></td>
+								<td class="num">
+									<strong th:if="${y.position() != null}" th:text="'#' + ${y.position()}">#12</strong>
+									<span class="muted" th:if="${y.position() == null}">Not in the first 100</span>
+								</td>
+								<td>
+									<span class="muted" th:if="${y.followed()}">Followed every day</span>
+									<form class="inline-form" method="post" th:unless="${y.followed()}"
+										th:action="@{/app/extensions/{id}/search-terms(id=${y.extensionId()})}">
+										<input type="hidden" name="store" th:value="${search.store().name()}">
+										<input type="hidden" name="term" th:value="${search.term()}">
+										<button class="link" type="submit">Follow every day</button>
+									</form>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
+			<p class="muted" th:if="${search.yours().isEmpty()}">None of your extensions is on this store.</p>
+
+			<h2>Results</h2>
+			<div class="card">
+				<div class="table-wrap">
+					<table>
+						<thead>
+							<tr>
+								<th scope="col" class="num">#</th>
+								<th scope="col">Extension</th>
+								<th scope="col">Publisher</th>
+								<th scope="col" class="num">Installs</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr th:each="r : ${search.results()}" th:classappend="${r.you()} ? 'you'">
+								<td class="num" th:text="${r.position()}">1</td>
+								<td>
+									<span th:text="${r.displayName()}">Name</span>
+									<span class="chip" th:if="${r.you()}">You</span>
+								</td>
+								<td class="muted" th:text="${r.publisher()}">publisher</td>
+								<td class="num" th:text="${#numbers.formatInteger(r.installs(), 1, 'COMMA')}">0</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</th:block>
+	</main>
+	<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+
+</html>

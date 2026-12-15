@@ -19,6 +19,7 @@
 			</a>
 			<nav class="nav" aria-label="Main" th:if="${currentUser != null}">
 				<a href="/app" th:attr="aria-current=${active == 'overview'} ? 'page'">Overview</a>
+				<a href="/app/search" th:attr="aria-current=${active == 'search'} ? 'page'">Search</a>
 				<a href="/app/reviews" th:attr="aria-current=${active == 'reviews'} ? 'page'">Reviews</a>
 				<a href="/app/alerts" th:attr="aria-current=${active == 'alerts'} ? 'page'">Alerts</a>
 				<a href="/app/catalog" th:attr="aria-current=${active == 'catalog'} ? 'page'">Catalog</a>

@@ -11,8 +11,11 @@ import java.util.Map;
 
 import com.mccprogrammer.extpulse.TestcontainersConfiguration;
 import com.mccprogrammer.extpulse.catalog.ListingRepository;
+import com.mccprogrammer.extpulse.catalog.SearchTerms;
 import com.mccprogrammer.extpulse.reviews.ReviewWriter;
 import com.mccprogrammer.extpulse.store.ListingStats;
+import com.mccprogrammer.extpulse.store.SearchHit;
+import com.mccprogrammer.extpulse.store.SearchResults;
 import com.mccprogrammer.extpulse.store.Store;
 import com.mccprogrammer.extpulse.store.StoreException;
 import com.mccprogrammer.extpulse.store.StoreReview;
@@ -43,6 +46,9 @@ class CollectionServiceTests {
 	private ListingRepository listings;
 
 	@Autowired
+	private SearchTerms searchTerms;
+
+	@Autowired
 	private CollectionRunRepository runs;
 
 	@Autowired
@@ -62,6 +68,8 @@ class CollectionServiceTests {
 
 	private long marketplaceListing;
 
+	private long extension;
+
 	private long openVsxListing;
 
 	@BeforeEach
@@ -77,6 +85,33 @@ class CollectionServiceTests {
 				+ ", 'VS_MARKETPLACE', 'MCCProgrammer.diff-checker') RETURNING id");
 		this.openVsxListing = id("INSERT INTO listings (extension_id, store, external_id) VALUES (" + extension
 				+ ", 'OPEN_VSX', 'MCCProgrammer/diff-checker') RETURNING id");
+		this.extension = extension;
+	}
+
+	@Test
+	void searchTermsGetTheDaysPositionWithoutCountingInTheRun() {
+		long onMarketplace = id("INSERT INTO search_terms (extension_id, store, term) VALUES (" + this.extension
+				+ ", 'VS_MARKETPLACE', 'diff') RETURNING id");
+		id("INSERT INTO search_terms (extension_id, store, term) VALUES (" + this.extension
+				+ ", 'OPEN_VSX', 'diff') RETURNING id");
+		this.marketplace.answers(new ListingStats(5000, null, 0, "2.0.0"))
+			.searches(new SearchResults(2756, List.of(new SearchHit("someone.differ", "Differ", "Someone", 900),
+					new SearchHit("mccprogrammer.DIFF-CHECKER", "Diff Checker", "MCCProgrammer", 1764))));
+		this.openVsx.answers(new ListingStats(1450, null, 0, "0.3.0"))
+			.searchFails(new StoreException(Store.OPEN_VSX, "down"));
+
+		CollectionRun run = collectAt(MORNING);
+
+		assertThat(run.getListingsFailed()).isZero();
+		assertThat(this.jdbc.sql("SELECT search_term_id, taken_on::text, position, results FROM search_ranks")
+			.query()
+			.listOfRows()).containsExactly(
+					Map.of("search_term_id", onMarketplace, "taken_on", "2026-10-26", "position", 2, "results", 2756L));
+		assertThat(this.meters.counter("extpulse.collection.search_terms", "store", "OPEN_VSX", "outcome", "failed")
+			.count()).isEqualTo(1);
+		assertThat(this.meters
+			.counter("extpulse.collection.search_terms", "store", "VS_MARKETPLACE", "outcome", "collected")
+			.count()).isEqualTo(1);
 	}
 
 	@Test
@@ -246,8 +281,8 @@ class CollectionServiceTests {
 	private CollectionRun collectAt(Instant now) {
 		ResilientStoreCalls calls = new ResilientStoreCalls(
 				new CollectionProperties(2, Duration.ofMillis(1), Duration.ofMillis(1)));
-		CollectionService service = new CollectionService(this.listings, this.runs, this.snapshots, this.reviews, calls,
-				List.of(this.marketplace, this.openVsx), Clock.fixed(now, LISBON), (event) -> {
+		CollectionService service = new CollectionService(this.listings, this.searchTerms, this.runs, this.snapshots,
+				this.reviews, calls, List.of(this.marketplace, this.openVsx), Clock.fixed(now, LISBON), (event) -> {
 				}, this.meters);
 		return service.collect();
 	}

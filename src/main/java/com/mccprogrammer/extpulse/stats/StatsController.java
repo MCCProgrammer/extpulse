@@ -6,9 +6,13 @@ import java.util.Locale;
 
 import com.mccprogrammer.extpulse.ApiProblem;
 import com.mccprogrammer.extpulse.auth.AuthenticatedAccount;
+import com.mccprogrammer.extpulse.stats.SearchPositions.Position;
 import com.mccprogrammer.extpulse.stats.StatsService.ExtensionOverview;
 import com.mccprogrammer.extpulse.stats.StatsService.Granularity;
 import com.mccprogrammer.extpulse.stats.StatsService.Series;
+import com.mccprogrammer.extpulse.stats.StoreSearch.Search;
+
+import com.mccprogrammer.extpulse.store.Store;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -24,8 +28,14 @@ class StatsController {
 
 	private final StatsService stats;
 
-	StatsController(StatsService stats) {
+	private final SearchPositions searchPositions;
+
+	private final StoreSearch storeSearch;
+
+	StatsController(StatsService stats, SearchPositions searchPositions, StoreSearch storeSearch) {
 		this.stats = stats;
+		this.searchPositions = searchPositions;
+		this.storeSearch = storeSearch;
 	}
 
 	/**
@@ -60,6 +70,26 @@ class StatsController {
 		return this.stats.forecast(AuthenticatedAccount.id(token), id, goal)
 			.orElseThrow(() -> ApiProblem.of(HttpStatus.UNPROCESSABLE_CONTENT,
 					"Not enough days collected yet: a forecast needs " + Forecast.MIN_DAYS));
+	}
+
+	/**
+	 * Where the extension comes up for each search term you follow: its place today (out
+	 * of the first 100), a week before, at best in the last 30 days, and the first 10
+	 * results.
+	 */
+	/**
+	 * A store's search right now (VS_MARKETPLACE or OPEN_VSX), for any words: the first
+	 * 100 results in the store's order, with your extensions marked and the place of
+	 * each. Up to 20 searches a minute per store, for everyone together.
+	 */
+	@GetMapping("/api/search")
+	Search search(@AuthenticationPrincipal Jwt token, @RequestParam Store store, @RequestParam String q) {
+		return this.storeSearch.search(AuthenticatedAccount.id(token), store, q);
+	}
+
+	@GetMapping("/api/extensions/{id}/search-positions")
+	List<Position> searchPositions(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
+		return this.searchPositions.of(AuthenticatedAccount.id(token), id);
 	}
 
 	private static Granularity granularity(String value) {

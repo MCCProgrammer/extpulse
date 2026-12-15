@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -110,6 +112,48 @@ class OpenVsxSourceTests {
 
 		assertThatThrownBy(() -> this.source.fetchReviews("MCCProgrammer/does-not-exist"))
 			.isInstanceOf(ListingNotFoundException.class);
+	}
+
+	@Test
+	void searchesByRelevanceLikeTheWebsite() {
+		openVsx.stubFor(get(urlPathEqualTo("/api/-/search")).withQueryParam("query", equalTo("github markdown preview"))
+			.withQueryParam("size", equalTo("100"))
+			.withQueryParam("sortBy", equalTo("relevance"))
+			.willReturn(aResponse().withHeader("Content-Type", "application/json")
+				.withBodyFile("open-vsx/search-github-markdown-preview.json")));
+
+		SearchResults results = this.source.search("github markdown preview").orElseThrow();
+
+		assertThat(results.total()).isEqualTo(3002);
+		assertThat(results.hits()).hasSize(8);
+		assertThat(results.hits().get(1)).isEqualTo(new SearchHit("shd101wyy/markdown-preview-enhanced",
+				"Markdown Preview Enhanced", "shd101wyy", 2701942));
+		assertThat(results.positionOf("MCCProgrammer/github-style-markdown-preview")).isEqualTo(1);
+	}
+
+	@Test
+	void aSearchWithNothingFoundOrNoAnswer() {
+		openVsx.stubFor(get(urlPathEqualTo("/api/-/search")).withQueryParam("query", equalTo("nothing"))
+			.willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("{\"extensions\": []}")));
+		openVsx.stubFor(get(urlPathEqualTo("/api/-/search")).withQueryParam("query", equalTo("down"))
+			.willReturn(aResponse().withStatus(503)));
+		openVsx.stubFor(get(urlPathEqualTo("/api/-/search")).withQueryParam("query", equalTo("empty"))
+			.willReturn(aResponse().withStatus(200)));
+
+		assertThat(this.source.search("nothing").orElseThrow()).isEqualTo(new SearchResults(0, List.of()));
+		assertThatThrownBy(() -> this.source.search("down")).isInstanceOf(StoreException.class);
+		assertThatThrownBy(() -> this.source.search("empty")).isInstanceOf(StoreException.class)
+			.hasMessageContaining("empty body");
+	}
+
+	@Test
+	void nameAndCountFallBackWhenMissing() {
+		openVsx.stubFor(get(urlPathEqualTo("/api/-/search"))
+			.willReturn(aResponse().withHeader("Content-Type", "application/json")
+				.withBody("{\"extensions\": [{\"namespace\": \"someone\", \"name\": \"thing\"}]}")));
+
+		assertThat(this.source.search("thing").orElseThrow())
+			.isEqualTo(new SearchResults(1, List.of(new SearchHit("someone/thing", "thing", "someone", 0))));
 	}
 
 	private void stub(String path, int status, String bodyFile) {
