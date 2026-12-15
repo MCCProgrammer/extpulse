@@ -32,9 +32,14 @@ snapshot per extension, per store, per day, and builds stats and alerts on top.
   backoff, one request per second per store, and a failing store doesn't stop the others.
 - **Stats:** combined installs across stores, daily and weekly gains, charts over 30, 90
   or 365 days, through the REST API and a server-rendered dashboard.
+- **Forecast:** a straight line fitted (least squares) to the last 14 to 90 days of
+  installs gives the date of the next round numbers, or of a goal of your own, with how
+  steady the growth has been.
 - **One inbox for the reviews of every store**, with unread and unanswered filters.
 - **Alerts** by email or Discord: low ratings, install spikes, new versions, a failing
-  collection and a weekly summary, delivered through an outbox with retries.
+  collection, round-number milestones ("passed 2,000 installs"), and a weekly and a
+  monthly summary (HTML email, with the month's best day), delivered through an outbox
+  with retries.
 - **A public portfolio page** (opt-in), SVG installs badges for READMEs, and the exact
   numbers as JSON (`/p/<address>/installs.json`) that any website can read.
 
