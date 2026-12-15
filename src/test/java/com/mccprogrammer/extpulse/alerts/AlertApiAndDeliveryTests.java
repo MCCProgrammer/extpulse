@@ -255,6 +255,26 @@ class AlertApiAndDeliveryTests {
 				.isEqualTo("1★ review of Diff Checker on VS Code Marketplace"));
 	}
 
+	@Test
+	void anAlertWithHtmlArrivesAsTextAndHtml() throws Exception {
+		long rule = ruleId(addRule("{\"type\": \"WEEKLY_SUMMARY\", \"channel\": \"EMAIL\"}"));
+		this.jdbc.sql("""
+				INSERT INTO alert_events (rule_id, dedup_key, title, message, html)
+				VALUES (:rule, 'summary:2026-12-07', '+400 installs last week', 'Plain words', '<p>Rich words</p>')""")
+			.param("rule", rule)
+			.update();
+
+		this.alerts.deliverPending();
+
+		assertThat(mail.getReceivedMessages()).singleElement().satisfies((message) -> {
+			assertThat(message.getSubject()).isEqualTo("+400 installs last week");
+			assertThat(message.getContentType()).startsWith("multipart/mixed");
+			String raw = GreenMailUtil.getWholeMessage(message);
+			assertThat(raw).contains("multipart/alternative", "text/plain", "Plain words", "text/html",
+					"<p>Rich words</p>");
+		});
+	}
+
 	private void freshOneStarReview(String text) {
 		long user = TestAccounts.idOf(this.jdbc, "miguel@example.com");
 		long publisher = id(

@@ -31,21 +31,22 @@ class AlertOutbox {
 	 */
 	boolean add(Detection detection) {
 		return this.jdbc.sql("""
-				INSERT INTO alert_events (rule_id, dedup_key, title, message)
-				VALUES (:rule, :key, :title, :message)
+				INSERT INTO alert_events (rule_id, dedup_key, title, message, html)
+				VALUES (:rule, :key, :title, :message, :html)
 				ON CONFLICT (rule_id, dedup_key) DO NOTHING
 				""")
 			.param("rule", detection.ruleId())
 			.param("key", detection.dedupKey())
 			.param("title", detection.message().title())
 			.param("message", detection.message().body())
+			.param("html", detection.message().html())
 			.update() == 1;
 	}
 
 	/** Alerts not sent yet, with fewer than {@code maxAttempts} tries, oldest first. */
 	List<Pending> pending(int maxAttempts) {
 		return this.jdbc.sql("""
-				SELECT ev.id, ev.title, ev.message, ar.channel, ar.target
+				SELECT ev.id, ev.title, ev.message, ev.html, ar.channel, ar.target
 				FROM alert_events ev JOIN alert_rules ar ON ar.id = ev.rule_id
 				WHERE ev.sent_at IS NULL AND ev.attempts < :maxAttempts
 				ORDER BY ev.id
@@ -68,7 +69,7 @@ class AlertOutbox {
 			.update();
 	}
 
-	record Pending(long id, String title, String message, AlertChannel channel, String target) {
+	record Pending(long id, String title, String message, String html, AlertChannel channel, String target) {
 	}
 
 }

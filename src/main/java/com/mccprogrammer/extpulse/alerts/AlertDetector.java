@@ -10,13 +10,13 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.mccprogrammer.extpulse.alerts.WeeklyReport.NewReview;
 import com.mccprogrammer.extpulse.store.Store;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -42,8 +42,11 @@ class AlertDetector {
 
 	private final JdbcClient jdbc;
 
-	AlertDetector(JdbcClient jdbc) {
+	private final WeeklySummaryMail weeklyMail;
+
+	AlertDetector(JdbcClient jdbc, WeeklySummaryMail weeklyMail) {
 		this.jdbc = jdbc;
+		this.weeklyMail = weeklyMail;
 	}
 
 	/**
@@ -182,7 +185,8 @@ class AlertDetector {
 
 	/**
 	 * One summary per weekly rule, about the ISO week that starts on {@code monday}: each
-	 * extension's gain (in total and per store) and the reviews first seen that week.
+	 * extension's gain (in total and per store), the week before's, and the reviews first
+	 * seen that week.
 	 */
 	List<Detection> weeklySummaries(LocalDate monday, ZoneId zone) {
 		LocalDate sunday = monday.plusDays(6);
@@ -192,58 +196,44 @@ class AlertDetector {
 				        ORDER BY taken_on DESC LIMIT 1) AS installs_end,
 				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :weekBefore
 				        ORDER BY taken_on DESC LIMIT 1) AS installs_start,
-				       (SELECT count(*) FROM reviews r WHERE r.listing_id = l.id
-				        AND r.first_seen_at >= :from AND r.first_seen_at < :to) AS new_reviews,
-				       (SELECT min(rating) FROM reviews r WHERE r.listing_id = l.id
-				        AND r.first_seen_at >= :from AND r.first_seen_at < :to) AS lowest_new_rating
+				       (SELECT installs FROM snapshots s WHERE s.listing_id = l.id AND s.taken_on <= :twoWeeksBefore
+				        ORDER BY taken_on DESC LIMIT 1) AS installs_before
 				""" + RULE_LISTINGS + """
 				WHERE ar.type = 'WEEKLY_SUMMARY'
 				ORDER BY ar.id, e.id
 				""")
 			.param("sunday", sunday)
 			.param("weekBefore", monday.minusDays(1))
-			.param("from", monday.atStartOfDay(zone).toOffsetDateTime())
-			.param("to", monday.plusWeeks(1).atStartOfDay(zone).toOffsetDateTime())
+			.param("twoWeeksBefore", monday.minusDays(8))
 			.query(WeekRow.class)
 			.list();
-		Map<Long, List<WeekRow>> byRule = rows.stream()
-			.collect(Collectors.groupingBy(WeekRow::ruleId, LinkedHashMap::new, Collectors.toList()));
+		List<ReviewRow> reviews = this.jdbc.sql("""
+				SELECT ar.id AS rule_id, e.display_name, l.store, r.rating, r.text, r.author
+				""" + RULE_LISTINGS + """
+				JOIN reviews r ON r.listing_id = l.id
+				WHERE ar.type = 'WEEKLY_SUMMARY'
+				  AND r.first_seen_at >= :from AND r.first_seen_at < :to
+				ORDER BY ar.id, r.rating, r.first_seen_at, r.id
+				""")
+			.param("from", monday.atStartOfDay(zone).toOffsetDateTime())
+			.param("to", monday.plusWeeks(1).atStartOfDay(zone).toOffsetDateTime())
+			.query(ReviewRow.class)
+			.list();
+		Map<Long, Map<Long, List<WeekRow>>> byRule = rows.stream()
+			.collect(Collectors.groupingBy(WeekRow::ruleId, LinkedHashMap::new,
+					Collectors.groupingBy(WeekRow::extensionId, LinkedHashMap::new, Collectors.toList())));
 		List<Detection> summaries = new ArrayList<>();
-		byRule.forEach((rule, ruleRows) -> summaries
-			.add(new Detection(rule, "summary:" + monday, summary(monday, sunday, ruleRows))));
+		byRule.forEach((rule, extensions) -> {
+			List<NewReview> ruleReviews = reviews.stream()
+				.filter((review) -> review.ruleId() == rule)
+				.map((review) -> new NewReview(review.displayName(), review.store(), review.rating(), review.text(),
+						review.author()))
+				.toList();
+			WeeklyReport report = WeeklyReport.of(monday, List.copyOf(extensions.values()), ruleReviews);
+			summaries.add(new Detection(rule, "summary:" + monday,
+					new AlertMessage(report.title(), report.text(), this.weeklyMail.html(report))));
+		});
 		return summaries;
-	}
-
-	private static AlertMessage summary(LocalDate monday, LocalDate sunday, List<WeekRow> rows) {
-		Map<Long, List<WeekRow>> byExtension = rows.stream()
-			.collect(Collectors.groupingBy(WeekRow::extensionId, LinkedHashMap::new, Collectors.toList()));
-		long gain = 0;
-		long start = 0;
-		List<ExtensionWeek> weeks = new ArrayList<>();
-		for (List<WeekRow> listings : byExtension.values()) {
-			ExtensionWeek week = ExtensionWeek.of(listings);
-			weeks.add(week);
-			gain += week.gain();
-			start += week.startOfKnownGains();
-		}
-		weeks.sort(Comparator.comparingLong(ExtensionWeek::gain).reversed());
-		String percent = (start > 0) ? " (%s%%)".formatted(signedDecimal(BigDecimal.valueOf(gain * 100.0 / start)))
-				: "";
-		StringBuilder body = new StringBuilder();
-		for (ExtensionWeek week : weeks) {
-			body.append(week.line()).append('\n');
-		}
-		long newReviews = rows.stream().mapToLong(WeekRow::newReviews).sum();
-		Integer lowest = rows.stream()
-			.map(WeekRow::lowestNewRating)
-			.filter((rating) -> rating != null)
-			.min(Integer::compare)
-			.orElse(null);
-		body.append('\n')
-			.append((newReviews == 0) ? "No new reviews."
-					: "%d new review%s, the lowest %d★.".formatted(newReviews, (newReviews == 1) ? "" : "s", lowest));
-		return new AlertMessage("Week of %s–%s: %s installs%s".formatted(monday.format(DAY_MONTH),
-				sunday.format(DAY_MONTH), signed(gain), percent), body.toString());
 	}
 
 	private static OffsetDateTime utc(Instant instant) {
@@ -252,11 +242,6 @@ class AlertDetector {
 
 	static String signed(long value) {
 		return ((value >= 0) ? "+" : "") + NumberFormat.getIntegerInstance(Locale.ENGLISH).format(value);
-	}
-
-	private static String signedDecimal(BigDecimal value) {
-		BigDecimal rounded = value.setScale(1, RoundingMode.HALF_UP);
-		return ((rounded.signum() >= 0) ? "+" : "") + rounded.toPlainString();
 	}
 
 	/** One thing to alert about: the rule, what it is about, and the words. */
@@ -279,42 +264,10 @@ class AlertDetector {
 	}
 
 	record WeekRow(long ruleId, long extensionId, String displayName, Store store, Long installsEnd, Long installsStart,
-			long newReviews, Integer lowestNewRating) {
+			Long installsBefore) {
 	}
 
-	/**
-	 * An extension's week, from its listings' rows. A listing without a start of week
-	 * adds no gain.
-	 */
-	private record ExtensionWeek(String displayName, long installs, long gain, long startOfKnownGains,
-			List<String> byStore) {
-
-		static ExtensionWeek of(List<WeekRow> listings) {
-			long installs = 0;
-			long gain = 0;
-			long start = 0;
-			List<String> byStore = new ArrayList<>();
-			// Store order (Marketplace first), as everywhere else; SQL sorts the names as
-			// text.
-			List<WeekRow> sorted = listings.stream().sorted(Comparator.comparing(WeekRow::store)).toList();
-			for (WeekRow listing : sorted) {
-				installs += (listing.installsEnd() != null) ? listing.installsEnd() : 0;
-				if (listing.installsEnd() != null && listing.installsStart() != null) {
-					long listingGain = listing.installsEnd() - listing.installsStart();
-					gain += listingGain;
-					start += listing.installsStart();
-					byStore.add(listing.store().displayName() + " " + signed(listingGain));
-				}
-			}
-			return new ExtensionWeek(listings.getFirst().displayName(), installs, gain, start, byStore);
-		}
-
-		String line() {
-			String stores = (this.byStore.size() > 1) ? " (" + String.join(", ", this.byStore) + ")" : "";
-			return "%s: %s%s, %s in total".formatted(this.displayName, signed(this.gain), stores,
-					NumberFormat.getIntegerInstance(Locale.ENGLISH).format(this.installs));
-		}
-
+	record ReviewRow(long ruleId, String displayName, Store store, int rating, String text, String author) {
 	}
 
 }

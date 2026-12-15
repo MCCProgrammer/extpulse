@@ -32,6 +32,8 @@ services:
       EXTPULSE_AUTH_JWT_SECRET: ${EXTPULSE_AUTH_JWT_SECRET:?missing from .env}
       EXTPULSE_AUTH_REGISTRATION_OPEN: 'false'
       EXTPULSE_AUTH_REGISTRATION_ALLOW_LIST: ${EXTPULSE_AUTH_REGISTRATION_ALLOW_LIST:-}
+      # The links in alert emails (the weekly summary's "Open the dashboard").
+      EXTPULSE_ALERTS_APP_URL: https://${EXTPULSE_DOMAIN:-extpulse.mccprogrammer.com}
       # Behind Caddy: trust its X-Forwarded-* headers, so the app knows it is served over HTTPS.
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       # The dashboard's session cookie only travels over HTTPS.
