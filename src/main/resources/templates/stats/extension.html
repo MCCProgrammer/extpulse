@@ -197,6 +197,20 @@
 					knows, the same badge through shields.io:</p>
 				<code
 					th:text="'![Installs](https://img.shields.io/endpoint?url=' + ${#uris.escapeQueryParam(baseUrl + '/p/' + slug + '/extensions/' + series.extensionId() + '/badge.json')} + ')'">markdown</code>
+				<details class="store-badges" th:if="${overview != null and !overview.listings().isEmpty()}">
+					<summary>Badges per store: installs, version and rating</summary>
+					<p class="muted">shields.io no longer draws VS Code Marketplace badges. These show the same, from
+						ExtPulse's daily numbers; add <code>&amp;label=...</code> to change the label.</p>
+					<th:block th:each="listing : ${overview.listings()}">
+						<h3 th:text="${listing.store().displayName()}">VS Code Marketplace</h3>
+						<div class="badge-preview" th:each="metric : ${ {'installs', 'version', 'rating'} }"
+							th:with="path=${'/p/' + slug + '/extensions/' + series.extensionId() + '/' + listing.store().slug() + '/' + metric}">
+							<img th:src="@{${path + '.svg'}}" th:alt="${listing.store().displayName() + ' ' + metric + ' badge'}">
+							<code
+								th:text="'![' + ${metric} + '](https://img.shields.io/endpoint?url=' + ${#uris.escapeQueryParam(baseUrl + path + '.json')} + ')'">markdown</code>
+						</div>
+					</th:block>
+				</details>
 			</th:block>
 			<p th:if="${slug == null}">Badges need a public page. <a href="/app/settings">Choose its address in Settings.</a></p>
 		</div>

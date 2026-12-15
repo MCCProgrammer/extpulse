@@ -657,3 +657,17 @@ details summary {
 tr.goal td {
 	background: var(--surface-2);
 }
+
+/* Per-store badges, under the extension's badge. */
+details.store-badges {
+	margin-top: 12px;
+}
+
+details.store-badges summary {
+	cursor: pointer;
+}
+
+details.store-badges h3 {
+	margin: 16px 0 8px;
+	font-size: 1rem;
+}

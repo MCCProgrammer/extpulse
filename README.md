@@ -40,8 +40,9 @@ snapshot per extension, per store, per day, and builds stats and alerts on top.
   collection, round-number milestones ("passed 2,000 installs"), and a weekly and a
   monthly summary (HTML email, with the month's best day), delivered through an outbox
   with retries.
-- **A public portfolio page** (opt-in), SVG installs badges for READMEs, and the exact
-  numbers as JSON (`/p/<address>/installs.json`) that any website can read.
+- **A public portfolio page** (opt-in), SVG installs badges for READMEs, per-store
+  installs, version and rating badges (shields.io retired its VS Code Marketplace ones),
+  and the exact numbers as JSON (`/p/<address>/installs.json`) that any website can read.
 
 ## Architecture
 
@@ -76,7 +77,7 @@ flowchart BT
     stats --> auth & catalog & store
     collection --> catalog & reviews & store
     alerts --> auth & collection & store
-    publicpage --> auth & stats
+    publicpage --> auth & stats & store
 ```
 
 ## Engineering highlights
