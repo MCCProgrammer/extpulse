@@ -249,6 +249,59 @@ class AlertDetectionTests {
 	}
 
 	@Test
+	void passingARoundNumberAlertsOnceWithTheNextOne() {
+		rule("MILESTONE", null);
+		snapshot(this.marketplace, "2026-10-18", 1900, null);
+		snapshot(this.marketplace, "2026-10-24", 1990, null);
+		snapshot(this.marketplace, "2026-10-25", 2010, null);
+
+		assertThat(this.alerts.evaluate()).isEqualTo(1);
+		assertThat(this.alerts.evaluate()).isZero();
+
+		long diffChecker = this.diffChecker;
+		assertThat(events()).singleElement().satisfies((event) -> {
+			assertThat(event).containsEntry("dedup_key", "milestone:" + diffChecker + ":2000")
+				.containsEntry("title", "🏁 Diff Checker passed 2,000 installs");
+			// 990 to go at 110 a week: 63 days.
+			assertThat(event.get("message")).isEqualTo("2,010 installs across its stores (+20 in the latest numbers). "
+					+ "Next: 3,000, about 9 weeks away at last week's pace (+110).");
+		});
+	}
+
+	@Test
+	void aNewListingOrAnOldCrossingIsNoMilestone() {
+		rule("MILESTONE", null);
+		// 1,990 + 5 on the Marketplace, plus a new Open VSX listing with 500: 2,495, but
+		// only 5 of it is the latest collection's gain.
+		snapshot(this.marketplace, "2026-10-24", 1990, null);
+		snapshot(this.marketplace, "2026-10-25", 1995, null);
+		long openVsx = listing(this.diffChecker, "OPEN_VSX", "MCCProgrammer/diff-checker", "2026-10-25");
+		snapshot(openVsx, "2026-10-25", 500, null);
+
+		assertThat(this.alerts.evaluate()).isZero();
+
+		// Passed 2,000 a week ago, no numbers since: old news.
+		this.jdbc.sql("DELETE FROM snapshots").update();
+		snapshot(this.marketplace, "2026-10-18", 1990, null);
+		snapshot(this.marketplace, "2026-10-19", 2005, null);
+
+		assertThat(this.alerts.evaluate()).isZero();
+	}
+
+	@Test
+	void aSlowWeekGivesTheNextNumberWithoutAPace() {
+		rule("MILESTONE", null);
+		snapshot(this.marketplace, "2026-10-24", 99_990, null);
+		snapshot(this.marketplace, "2026-10-25", 100_004, null);
+
+		assertThat(this.alerts.evaluate()).isEqualTo(1);
+		assertThat(events()).singleElement()
+			.satisfies((event) -> assertThat(event).containsEntry("title", "🏁 Diff Checker passed 100,000 installs")
+				.containsEntry("message",
+						"100,004 installs across its stores (+14 in the latest numbers). " + "Next: 110,000."));
+	}
+
+	@Test
 	void anotherAccountsListingsDoNotAlertMe() {
 		rule("LOW_RATING", null);
 		long other = id("INSERT INTO users (email, password_hash) VALUES ('someone@example.com', 'x') RETURNING id");

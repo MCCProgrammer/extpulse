@@ -49,6 +49,19 @@ class StatsController {
 		return this.stats.series(AuthenticatedAccount.id(token), id, from, to, granularity(granularity));
 	}
 
+	/**
+	 * When the extension should reach its next three round numbers (and {@code goal}, if
+	 * given), from a straight line fitted to its installs over the last 90 days. 422
+	 * while fewer than 14 days are collected.
+	 */
+	@GetMapping("/api/extensions/{id}/forecast")
+	Forecast forecast(@AuthenticationPrincipal Jwt token, @PathVariable long id,
+			@RequestParam(required = false) Long goal) {
+		return this.stats.forecast(AuthenticatedAccount.id(token), id, goal)
+			.orElseThrow(() -> ApiProblem.of(HttpStatus.UNPROCESSABLE_CONTENT,
+					"Not enough days collected yet: a forecast needs " + Forecast.MIN_DAYS));
+	}
+
 	private static Granularity granularity(String value) {
 		try {
 			return Granularity.valueOf(value.toUpperCase(Locale.ROOT));

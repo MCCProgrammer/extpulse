@@ -140,6 +140,39 @@ class StatsApiTests {
 	}
 
 	@Test
+	void theForecastNeedsFourteenDaysAndASensibleGoal() throws Exception {
+		// The Marketplace listing has 10 days: too few.
+		request("/api/extensions/" + this.visualizer + "/forecast").andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.detail").value("Not enough days collected yet: a forecast needs 14"));
+		request("/api/extensions/" + this.visualizer + "/forecast?goal=0").andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void theForecastCountsOnFromTodaysInstalls() throws Exception {
+		long listing = id("SELECT id FROM listings WHERE external_id = 'MCCProgrammer.markify'");
+		this.jdbc.sql("DELETE FROM snapshots WHERE listing_id = :listing").param("listing", listing).update();
+		// 20 a day for 30 days: 700 today.
+		this.jdbc.sql("""
+				INSERT INTO snapshots (listing_id, taken_on, installs)
+				SELECT :listing, CAST(:today AS date) - n, 700 - 20 * n FROM generate_series(0, 29) n""")
+			.param("listing", listing)
+			.param("today", TODAY)
+			.update();
+		long markify = id("SELECT extension_id FROM listings WHERE id = " + listing);
+
+		request("/api/extensions/" + markify + "/forecast?goal=5000").andExpect(status().isOk())
+			.andExpect(jsonPath("$.installs").value(700))
+			.andExpect(jsonPath("$.perDay").value(20.0))
+			.andExpect(jsonPath("$.fit").value(1.0))
+			.andExpect(jsonPath("$.from").value(TODAY.minusDays(29).toString()))
+			.andExpect(jsonPath("$.targets[*].installs").value(contains(800, 900, 1000, 5000)))
+			.andExpect(jsonPath("$.targets[0].days").value(5))
+			.andExpect(jsonPath("$.targets[0].date").value(TODAY.plusDays(5).toString()))
+			.andExpect(jsonPath("$.targets[3].goal").value(true))
+			.andExpect(jsonPath("$.targets[3].days").value(215));
+	}
+
+	@Test
 	void anotherAccountsStatsLookMissing() throws Exception {
 		String other = TestAccounts.tokenFor(this.mvc, "someone@example.com");
 

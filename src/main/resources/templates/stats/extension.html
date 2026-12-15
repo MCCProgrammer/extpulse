@@ -33,6 +33,53 @@
 			</div>
 		</div>
 
+		<h2>Forecast</h2>
+		<div class="card">
+			<p class="empty" th:if="${forecast == null}">
+				A forecast needs 14 days of numbers. The collection runs every day at 06:00 (Lisbon).
+			</p>
+			<th:block th:if="${forecast != null}">
+				<p>
+					<strong th:text="'About ' + ${#numbers.formatDecimal(forecast.perDay(), 1, 'COMMA', 1, 'POINT')} + ' installs a day'">About 18.5 installs a day</strong>,
+					from a straight line through the last
+					<span th:text="${T(java.time.temporal.ChronoUnit).DAYS.between(forecast.from(), forecast.to()) + 1}">90</span> days.
+					<span class="muted" th:text="'The pace has been ' + ${forecast.pace()} + '.'">The pace has been steady.</span>
+				</p>
+				<div class="table-wrap">
+					<table>
+						<thead>
+							<tr>
+								<th scope="col">Installs</th>
+								<th scope="col" class="num">To go</th>
+								<th scope="col">Around</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr th:each="target : ${forecast.targets()}" th:classappend="${target.goal()} ? 'goal'">
+								<td>
+									<strong th:text="${#numbers.formatInteger(target.installs(), 1, 'COMMA')}">2,000</strong>
+									<span class="chip" th:if="${target.goal()}">Your goal</span>
+								</td>
+								<td class="num" th:text="${#numbers.formatInteger(target.toGo(), 1, 'COMMA')}">40</td>
+								<td>
+									<th:block th:if="${target.date() != null}"
+										th:text="${#temporals.format(target.date(), 'd MMM yyyy')} + ', '">20 Dec 2026, </th:block>
+									<span class="muted" th:text="${target.eta()}">in about 2 days</span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<form class="row goal-form" method="get" th:action="@{/app/extensions/{id}(id=${series.extensionId()})}">
+					<input type="hidden" name="days" th:value="${days}">
+					<label>A goal of your own
+						<input name="goal" type="number" min="1" max="1000000000" th:value="${goal}" placeholder="5000">
+					</label>
+					<button class="secondary" type="submit">Forecast</button>
+				</form>
+			</th:block>
+		</div>
+
 		<h2>Installs</h2>
 		<div class="card">
 			<p class="empty" th:unless="${installsChart.drawn()}">

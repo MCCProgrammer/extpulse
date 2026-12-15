@@ -128,8 +128,20 @@ record WeeklyReport(LocalDate monday, LocalDate sunday, List<ExtensionWeek> exte
 	 * The next round number above {@code installs}: hundreds below 1,000, then thousands.
 	 */
 	static long nextRoundNumber(long installs) {
-		long step = (installs < 1_000) ? 100 : (installs < 100_000) ? 1_000 : 10_000;
+		long step = roundStep(installs);
 		return (installs / step + 1) * step;
+	}
+
+	/** The highest round number at or below {@code installs}; 0 below 100. */
+	static long roundNumberAtOrBelow(long installs) {
+		long step = roundStep(installs);
+		return installs / step * step;
+	}
+
+	// Round numbers: every 100 up to 1,000, every 1,000 up to 100,000, then every 10,000.
+	// The stats package's Forecast uses the same steps.
+	private static long roundStep(long installs) {
+		return (installs < 1_000) ? 100 : (installs < 100_000) ? 1_000 : 10_000;
 	}
 
 	static String format(long value) {

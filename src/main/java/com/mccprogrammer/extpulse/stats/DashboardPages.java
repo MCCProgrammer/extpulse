@@ -55,7 +55,7 @@ class DashboardPages {
 
 	@GetMapping("/app/extensions/{id}")
 	String extension(@AuthenticationPrincipal SignedInUser user, @PathVariable long id,
-			@RequestParam(defaultValue = "30") int days, Model model) {
+			@RequestParam(defaultValue = "30") int days, @RequestParam(required = false) Long goal, Model model) {
 		int range = RANGES.contains(days) ? days : StatsService.DEFAULT_DAYS;
 		LocalDate today = LocalDate.now(this.clock);
 		Series series = this.stats.series(user.id(), id, today.minusDays(range - 1L), today, Granularity.DAY);
@@ -67,11 +67,18 @@ class DashboardPages {
 					.filter((extension) -> extension.id() == id)
 					.findFirst()
 					.orElse(null));
+		model.addAttribute("forecast", this.stats.forecast(user.id(), id, validGoal(goal)).orElse(null));
+		model.addAttribute("goal", validGoal(goal));
 		model.addAttribute("installsChart", StatsCharts.installs(series.points()));
 		model.addAttribute("gainsChart", StatsCharts.gains(series.points()));
 		model.addAttribute("frame", StatsCharts.FRAME);
 		model.addAttribute("slug", this.profiles.slugOf(user.id()).orElse(null));
 		return "stats/extension";
+	}
+
+	// A goal out of range in the address is left out, rather than an error page.
+	private static Long validGoal(Long goal) {
+		return (goal != null && goal >= 1 && goal <= StatsService.MAX_GOAL) ? goal : null;
 	}
 
 }

@@ -12,6 +12,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.mccprogrammer.extpulse.ApiProblem;
 import com.mccprogrammer.extpulse.catalog.CatalogService;
@@ -29,6 +30,8 @@ public class StatsService {
 	static final int DEFAULT_DAYS = 30;
 
 	static final int MAX_DAYS = 366;
+
+	static final long MAX_GOAL = 1_000_000_000L;
 
 	private final StatsQueries queries;
 
@@ -94,6 +97,24 @@ public class StatsService {
 			.toList();
 		List<Point> points = (granularity == Granularity.WEEK) ? byWeek(days) : days;
 		return new Series(extension.getId(), extension.getDisplayName(), start, end, granularity, points);
+	}
+
+	/**
+	 * When the extension should reach its next round numbers, and {@code goal} if given,
+	 * from its pace over the last {@value Forecast#MAX_DAYS} days. Empty while fewer than
+	 * {@value Forecast#MIN_DAYS} days are collected.
+	 */
+	Optional<Forecast> forecast(long userId, long extensionId, Long goal) {
+		this.catalog.requireOwnedExtension(userId, extensionId);
+		if (goal != null && (goal < 1 || goal > MAX_GOAL)) {
+			throw ApiProblem.of(HttpStatus.BAD_REQUEST, "goal must be between 1 and " + MAX_GOAL + " installs");
+		}
+		LocalDate today = LocalDate.now(this.clock);
+		List<Point> days = this.queries.dailySeries(extensionId, today.minusDays(Forecast.MAX_DAYS - 1L), today)
+			.stream()
+			.map(StatsService::pointOf)
+			.toList();
+		return Forecast.of(days, goal);
 	}
 
 	private static Point pointOf(DayRow row) {
