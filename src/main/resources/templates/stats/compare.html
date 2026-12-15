@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments :: head(${comparison.displayName()} + ' and its competitors')}"></head>
+
+<body>
+	<header th:replace="~{fragments :: topbar('overview')}"></header>
+	<main th:with="c=${comparison}">
+		<p><a th:href="@{/app/extensions/{id}(id=${c.extensionId()})} + '#competitors'" href="#">← <span th:text="${c.displayName()}">Extension</span></a></p>
+		<h1 th:text="'What each declares on ' + ${c.store().displayName()}">What each declares</h1>
+		<p class="lede">
+			From each extension's store listing and package.json, read from the store and kept for 12 hours. It shows what
+			each one offers, not how well it works.
+		</p>
+
+		<h2>Tags they use and you don't</h2>
+		<div class="card">
+			<p class="empty" th:if="${c.missingTags().isEmpty()}">None: you use every tag they do.</p>
+			<p class="muted" th:unless="${c.missingTags().isEmpty()}">
+				Tags help the store's search find an extension. The ones more competitors use come first.
+			</p>
+			<div class="chips" th:unless="${c.missingTags().isEmpty()}">
+				<span class="chip" th:each="tag : ${c.missingTags()}" th:title="${#strings.listJoin(tag.usedBy(), ', ')}"
+					th:text="${tag.value()} + ' · ' + ${tag.usedBy().size()}">markdown · 3</span>
+			</div>
+			<p class="muted" th:unless="${c.missingCategories().isEmpty()}">
+				Categories they are in and you aren't:
+				<span th:each="category, it : ${c.missingCategories()}"
+					th:text="${category.value()} + ' (' + ${category.usedBy().size()} + ')' + (${it.last} ? '' : ', ')">Formatters (2)</span>
+			</p>
+		</div>
+
+		<h2>Side by side</h2>
+		<div class="table-wrap">
+			<table class="compare">
+				<thead>
+					<tr>
+						<th scope="col"><span class="muted">Declares</span></th>
+						<th scope="col" th:each="column : ${c.columns()}" th:classappend="${column.you()} ? 'you'">
+							<a th:if="${column.url() != null}" th:href="${column.url()}" rel="noopener" th:text="${column.name()}">Name</a>
+							<span th:unless="${column.url() != null}" th:text="${column.name()}">Name</span>
+							<span class="chip" th:if="${column.you()}">You</span>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="row : ${ {'Version', 'Updated', 'Commands', 'Settings', 'Keybindings', 'Languages', 'Snippets', 'Themes', 'Views', 'Categories', 'Tags'} }">
+						<th scope="row" th:text="${row}">Commands</th>
+						<td th:each="column : ${c.columns()}" th:classappend="${column.you()} ? 'you'"
+							th:with="f=${column.features()}">
+							<span class="muted" th:if="${f == null}" th:text="${column.problem() ?: 'Not shown by the store'}">–</span>
+							<th:block th:if="${f != null}" th:switch="${row}">
+								<span th:case="'Version'" th:text="${f.version() ?: '–'}">1.0.0</span>
+								<span th:case="'Updated'" th:text="${f.updatedOn() == null} ? '–' : ${#temporals.format(f.updatedOn(), 'd MMM yyyy')}">1 Dec 2026</span>
+								<span th:case="'Commands'" th:text="${f.commands().size()}">15</span>
+								<span th:case="'Settings'" th:text="${f.settings()}">40</span>
+								<span th:case="'Keybindings'" th:text="${f.keybindings()}">22</span>
+								<span th:case="'Languages'" th:text="${f.languages()}">0</span>
+								<span th:case="'Snippets'" th:text="${f.snippets()}">0</span>
+								<span th:case="'Themes'" th:text="${f.themes()}">0</span>
+								<span th:case="'Views'" th:text="${f.views()}">0</span>
+								<span th:case="'Categories'" th:text="${f.categories().isEmpty()} ? '–' : ${#strings.listJoin(f.categories(), ', ')}">Formatters</span>
+								<span th:case="*" th:text="${f.tags().isEmpty()} ? '–' : ${#strings.listJoin(f.tags(), ', ')}">markdown</span>
+							</th:block>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<h2>Their commands</h2>
+		<p class="muted">What each one puts in the Command Palette: the quickest look at what it does.</p>
+		<details class="card" th:each="column : ${c.columns()}" th:if="${column.features() != null}" th:open="${column.you()}">
+			<summary>
+				<strong th:text="${column.name()}">Name</strong>
+				<span class="muted" th:text="${column.features().commands().size()} + ' commands'">15 commands</span>
+			</summary>
+			<p class="empty" th:if="${column.features().commands().isEmpty()}">No commands.</p>
+			<ul class="commands" th:unless="${column.features().commands().isEmpty()}">
+				<li th:each="command : ${column.features().commands()}" th:text="${command}">Toc create</li>
+			</ul>
+		</details>
+	</main>
+	<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+
+</html>

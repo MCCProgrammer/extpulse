@@ -1,6 +1,7 @@
 package com.mccprogrammer.extpulse.store;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One store, seen from the rest of the application. Adding a store means writing one more
@@ -33,6 +34,18 @@ public interface StoreSource {
 	 * way
 	 */
 	ListingProfile fetchProfile(String externalId);
+
+	/**
+	 * What the listing's extension declares: categories, tags and its package.json's
+	 * contributions. Empty where the store doesn't show them (the Chrome Web Store).
+	 * @param externalId the listing's ID on this store
+	 * @throws ListingNotFoundException if the store doesn't have it
+	 * @throws StoreException if the store can't be reached or answers in an unexpected
+	 * way
+	 */
+	default Optional<ListingFeatures> fetchFeatures(String externalId) {
+		return Optional.empty();
+	}
 
 	/**
 	 * The listing's latest reviews, up to 100, without deleted or hidden ones.

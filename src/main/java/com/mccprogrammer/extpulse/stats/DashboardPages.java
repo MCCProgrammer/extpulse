@@ -34,11 +34,15 @@ class DashboardPages {
 
 	private final Standings standings;
 
+	private final FeatureComparison features;
+
 	private final Clock clock;
 
-	DashboardPages(StatsService stats, Standings standings, PublicProfiles profiles, Clock clock) {
+	DashboardPages(StatsService stats, Standings standings, FeatureComparison features, PublicProfiles profiles,
+			Clock clock) {
 		this.stats = stats;
 		this.standings = standings;
+		this.features = features;
 		this.profiles = profiles;
 		this.clock = clock;
 	}
@@ -80,6 +84,13 @@ class DashboardPages {
 		model.addAttribute("frame", StatsCharts.FRAME);
 		model.addAttribute("slug", this.profiles.slugOf(user.id()).orElse(null));
 		return "stats/extension";
+	}
+
+	@GetMapping("/app/extensions/{id}/compare")
+	String compare(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam Store store,
+			Model model) {
+		model.addAttribute("comparison", this.features.of(user.id(), id, store));
+		return "stats/compare";
 	}
 
 	// A goal out of range in the address is left out, rather than an error page.

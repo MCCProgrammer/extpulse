@@ -1,11 +1,17 @@
 package com.mccprogrammer.extpulse.store;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -18,6 +24,11 @@ import org.springframework.web.client.RestClientException;
  */
 @Component
 class OpenVsxSource implements StoreSource {
+
+	// Open VSX keeps the files of each version on another host and redirects there.
+	private static final List<String> FILE_DOMAINS = List.of("openvsx.eclipsecontent.org");
+
+	private static final JsonMapper JSON = JsonMapper.builder().build();
 
 	private final RestClient http;
 
@@ -73,6 +84,26 @@ class OpenVsxSource implements StoreSource {
 		return new ListingProfile((extension.displayName() != null) ? extension.displayName() : extension.name(),
 				(extension.namespaceDisplayName() != null) ? extension.namespaceDisplayName() : extension.namespace(),
 				this.baseUrl + "/extension/" + extension.namespace() + "/" + extension.name(), stats(extension));
+	}
+
+	/** The extension's tags and categories, and its latest version's package.json. */
+	@Override
+	public Optional<ListingFeatures> fetchFeatures(String externalId) {
+		String[] parts = namespaceAndName(externalId);
+		Extension extension = extension(parts[0], parts[1]);
+		String manifestUrl = (extension.files() != null) ? extension.files().get("manifest") : null;
+		if (manifestUrl == null) {
+			throw new StoreException(store(), externalId + " has no package.json");
+		}
+		try {
+			return Optional.of(ListingFeatures.of(extension.version(),
+					(extension.timestamp() != null) ? LocalDate.ofInstant(extension.timestamp(), ZoneOffset.UTC) : null,
+					extension.categories(), extension.tags(), JSON.readTree(Manifests.read(this.http, store(),
+							URI.create(this.baseUrl), URI.create(manifestUrl), FILE_DOMAINS))));
+		}
+		catch (RestClientException | JacksonException | IllegalArgumentException ex) {
+			throw new StoreException(store(), "package.json of " + externalId + " failed", ex);
+		}
 	}
 
 	private static ListingStats stats(Extension extension) {
@@ -164,7 +195,8 @@ class OpenVsxSource implements StoreSource {
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	record Extension(String namespace, String namespaceDisplayName, String name, String displayName, String version,
-			Long downloadCount, Double averageRating, Integer reviewCount) {
+			Long downloadCount, Double averageRating, Integer reviewCount, List<String> categories, List<String> tags,
+			Instant timestamp, Map<String, String> files) {
 	}
 
 }

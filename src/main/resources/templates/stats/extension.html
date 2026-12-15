@@ -195,6 +195,10 @@
 		<div class="card standing" th:each="standing : ${standings}">
 			<h3 th:text="${standing.store().displayName()}">VS Code Marketplace</h3>
 			<p class="standing-summary" th:text="${standing.summary()}">#2 of 5 by installs</p>
+			<p th:unless="${standing.store().name() == 'CHROME_WEB_STORE'}">
+				<a th:href="@{/app/extensions/{id}/compare(id=${series.extensionId()},store=${standing.store().name()})}">Compare what
+					each declares: commands, settings, tags →</a>
+			</p>
 			<div class="table-wrap">
 				<table>
 					<thead>

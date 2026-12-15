@@ -72,6 +72,50 @@ class OpenVsxSourceTests {
 	}
 
 	@Test
+	void featuresFollowOneRedirectToThePackageJson() {
+		stubExtensionWithManifest("/api/someone/markdown-helper/3.6.3/file/package.json");
+		openVsx.stubFor(get("/api/someone/markdown-helper/3.6.3/file/package.json").willReturn(
+				aResponse().withStatus(302).withHeader("Location", "/files/someone/markdown-helper/package.json")));
+		openVsx.stubFor(get("/files/someone/markdown-helper/package.json")
+			.willReturn(aResponse().withHeader("Content-Type", "application/json")
+				.withBodyFile("marketplace/manifest-markdown-helper.json")));
+
+		ListingFeatures features = this.source.fetchFeatures("someone/markdown-helper").orElseThrow();
+
+		assertThat(features.version()).isEqualTo("3.6.3");
+		assertThat(features.updatedOn()).isEqualTo(java.time.LocalDate.parse("2026-11-21"));
+		assertThat(features.tags()).containsExactly("markdown", "table of contents");
+		assertThat(features.categories()).containsExactly("Formatters");
+		assertThat(features.commands()).hasSize(3);
+	}
+
+	@Test
+	void aPackageJsonElsewhereOrMissingIsAStoreException() {
+		stubExtensionWithManifest("/api/someone/markdown-helper/3.6.3/file/package.json");
+		openVsx.stubFor(get("/api/someone/markdown-helper/3.6.3/file/package.json")
+			.willReturn(aResponse().withStatus(302).withHeader("Location", "http://attacker.example/package.json")));
+
+		assertThatThrownBy(() -> this.source.fetchFeatures("someone/markdown-helper"))
+			.isInstanceOf(StoreException.class)
+			.hasMessageContaining("unexpected host");
+
+		openVsx
+			.stubFor(get("/api/someone/markdown-helper/3.6.3/file/package.json").willReturn(aResponse().withStatus(302)
+				.withHeader("Location", "/api/someone/markdown-helper/3.6.3/file/package.json")));
+		assertThatThrownBy(() -> this.source.fetchFeatures("someone/markdown-helper"))
+			.hasMessageContaining("redirected more than once");
+	}
+
+	@Test
+	void anExtensionWithoutAPackageJsonLinkHasNoFeatures() {
+		openVsx.stubFor(get("/api/someone/bare").willReturn(aResponse().withHeader("Content-Type", "application/json")
+			.withBody("{\"namespace\": \"someone\", \"name\": \"bare\", \"version\": \"1.0.0\"}")));
+
+		assertThatThrownBy(() -> this.source.fetchFeatures("someone/bare")).isInstanceOf(StoreException.class)
+			.hasMessageContaining("has no package.json");
+	}
+
+	@Test
 	void anUnknownExtensionIsNotFound() {
 		stub("/api/MCCProgrammer/does-not-exist", 404, "open-vsx/not-found.json");
 
@@ -119,6 +163,15 @@ class OpenVsxSourceTests {
 
 		assertThatThrownBy(() -> this.source.fetchReviews("MCCProgrammer/does-not-exist"))
 			.isInstanceOf(ListingNotFoundException.class);
+	}
+
+	private void stubExtensionWithManifest(String manifestPath) {
+		openVsx.stubFor(get("/api/someone/markdown-helper")
+			.willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""
+					{"namespace": "someone", "name": "markdown-helper", "displayName": "Markdown Helper",
+					 "version": "3.6.3", "timestamp": "2026-11-21T08:00:00Z", "downloadCount": 900,
+					 "categories": ["Formatters"], "tags": ["markdown", "table of contents"],
+					 "files": {"manifest": "%s%s"}}""".formatted(openVsx.baseUrl(), manifestPath))));
 	}
 
 	private void stub(String path, int status, String bodyFile) {

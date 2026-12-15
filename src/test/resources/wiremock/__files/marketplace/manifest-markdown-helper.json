@@ -1,0 +1,22 @@
+{
+  "name": "markdown-helper",
+  "displayName": "%ext.displayName%",
+  "contributes": {
+    "commands": [
+      { "command": "markdown.helper.toc.create", "title": "%command.toc.create.title%" },
+      { "command": "markdown.helper.toc.addSecNumbers", "title": "%command.toc.addSecNumbers.title%" },
+      { "command": "markdown.helper.print", "title": "Print to HTML" },
+      { "command": "markdown.helper.print", "title": "Print to HTML" }
+    ],
+    "configuration": [
+      { "title": "Lists", "properties": { "a": {}, "b": {} } },
+      { "title": "Print", "properties": { "c": {} } }
+    ],
+    "keybindings": [ { "command": "x", "key": "ctrl+b" }, { "command": "y", "key": "ctrl+i" } ],
+    "languages": [ { "id": "md" } ],
+    "snippets": [ { "language": "markdown", "path": "./s.json" } ],
+    "themes": [ { "label": "Dark" } ],
+    "iconThemes": [ { "id": "icons" } ],
+    "views": { "explorer": [ { "id": "outline" } ], "panel": [ { "id": "preview" }, { "id": "toc" } ] }
+  }
+}

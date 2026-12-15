@@ -1,10 +1,16 @@
 package com.mccprogrammer.extpulse.store;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -13,6 +19,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * The VS Code Marketplace, through its {@code extensionquery} API. The API is public but
@@ -27,11 +34,22 @@ class MarketplaceSource implements StoreSource {
 	// Query flags: the latest version only, with its statistics.
 	private static final int INCLUDE_VERSIONS = 0x1;
 
+	private static final int INCLUDE_CATEGORIES_AND_TAGS = 0x4;
+
 	private static final int INCLUDE_STATISTICS = 0x100;
 
 	private static final int INCLUDE_LATEST_VERSION_ONLY = 0x200;
 
 	private static final int FLAGS = INCLUDE_VERSIONS | INCLUDE_STATISTICS | INCLUDE_LATEST_VERSION_ONLY;
+
+	// Comparing features also needs the listing's categories and tags.
+	private static final int FEATURE_FLAGS = FLAGS | INCLUDE_CATEGORIES_AND_TAGS;
+
+	private static final JsonMapper JSON = JsonMapper.builder().build();
+
+	// The Marketplace keeps each publisher's files on {publisher}.gallery.vsassets.io and
+	// redirects there.
+	private static final List<String> FILE_DOMAINS = List.of("gallery.vsassets.io", "gallerycdn.vsassets.io");
 
 	// Filter types: one extension by "publisher.name", or every extension of a publisher.
 	private static final int BY_EXTENSION_NAME = 7;
@@ -83,6 +101,30 @@ class MarketplaceSource implements StoreSource {
 				: (publisher.displayName() != null) ? publisher.displayName() : publisher.publisherName();
 		return new ListingProfile(extension.displayName(), publisherName,
 				this.baseUrl + "/items?itemName=" + externalId, stats(extension));
+	}
+
+	/** The listing's tags and categories, and the latest version's package.json. */
+	@Override
+	public Optional<ListingFeatures> fetchFeatures(String externalId) {
+		Extension extension = query(BY_EXTENSION_NAME, externalId, 1, FEATURE_FLAGS).stream()
+			.findFirst()
+			.orElseThrow(() -> new ListingNotFoundException(store(), externalId));
+		URI manifestUrl = UriComponentsBuilder.fromUriString(this.baseUrl)
+			.path("/_apis/public/gallery/publisher/{publisher}/extension/{name}/latest/assetbyname/"
+					+ "Microsoft.VisualStudio.Code.Manifest")
+			.buildAndExpand(extension.publisher().publisherName(), extension.extensionName())
+			.encode()
+			.toUri();
+		try {
+			String manifest = Manifests.read(this.http, store(), URI.create(this.baseUrl), manifestUrl, FILE_DOMAINS);
+			return Optional.of(ListingFeatures.of(
+					extension.latestVersion(), (extension.lastUpdated() != null)
+							? LocalDate.ofInstant(extension.lastUpdated(), ZoneOffset.UTC) : null,
+					extension.categories(), extension.tags(), JSON.readTree(manifest)));
+		}
+		catch (RestClientException | JacksonException ex) {
+			throw new StoreException(store(), "package.json of " + externalId + " failed", ex);
+		}
 	}
 
 	private Extension extension(String externalId) {
@@ -137,8 +179,12 @@ class MarketplaceSource implements StoreSource {
 	}
 
 	private List<Extension> query(int filterType, String value, int pageSize) {
+		return query(filterType, value, pageSize, FLAGS);
+	}
+
+	private List<Extension> query(int filterType, String value, int pageSize, int flags) {
 		QueryRequest request = new QueryRequest(
-				List.of(new Filter(List.of(new Criterion(filterType, value)), 1, pageSize)), FLAGS);
+				List.of(new Filter(List.of(new Criterion(filterType, value)), 1, pageSize)), flags);
 		QueryResponse response;
 		try {
 			response = send(request);
@@ -194,7 +240,7 @@ class MarketplaceSource implements StoreSource {
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	record Extension(Publisher publisher, String extensionName, String displayName, List<Version> versions,
-			List<Statistic> statistics) {
+			List<Statistic> statistics, List<String> categories, List<String> tags, Instant lastUpdated) {
 
 		Double statistic(String name) {
 			if (this.statistics == null) {
