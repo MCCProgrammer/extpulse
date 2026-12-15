@@ -6,6 +6,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+import com.mccprogrammer.extpulse.catalog.SearchTerm;
+import com.mccprogrammer.extpulse.catalog.SearchTerms;
 import com.mccprogrammer.extpulse.catalog.Listing;
 import com.mccprogrammer.extpulse.catalog.ListingRepository;
 import com.mccprogrammer.extpulse.reviews.ReviewWriter;
@@ -22,7 +24,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 /**
- * Collects today's snapshot and the reviews of every listing, and records the run.
+ * Collects today's snapshot and the reviews of every listing, and records the run; then
+ * where each search term puts its extension, which the run doesn't count.
  */
 @Service
 public class CollectionService {
@@ -32,6 +35,8 @@ public class CollectionService {
 	private static final int MAX_MESSAGE_LENGTH = 500;
 
 	private final ListingRepository listings;
+
+	private final SearchTerms searchTerms;
 
 	private final CollectionRunRepository runs;
 
@@ -49,10 +54,11 @@ public class CollectionService {
 
 	private final MeterRegistry meters;
 
-	CollectionService(ListingRepository listings, CollectionRunRepository runs, SnapshotWriter snapshots,
-			ReviewWriter reviews, ResilientStoreCalls calls, List<StoreSource> sources, Clock clock,
-			ApplicationEventPublisher events, MeterRegistry meters) {
+	CollectionService(ListingRepository listings, SearchTerms searchTerms, CollectionRunRepository runs,
+			SnapshotWriter snapshots, ReviewWriter reviews, ResilientStoreCalls calls, List<StoreSource> sources,
+			Clock clock, ApplicationEventPublisher events, MeterRegistry meters) {
 		this.listings = listings;
+		this.searchTerms = searchTerms;
 		this.runs = runs;
 		this.snapshots = snapshots;
 		this.reviews = reviews;
@@ -83,6 +89,7 @@ public class CollectionService {
 			for (Listing listing : all) {
 				collect(run, listing, today);
 			}
+			collectSearchRanks(today);
 			run.finish(this.clock.instant());
 			CollectionRun finished = this.runs.save(run);
 			logger.info("Collection run {} {}: {} collected, {} failed", finished.getId(), finished.getStatus(),
@@ -116,6 +123,26 @@ public class CollectionService {
 			run.failed(new CollectionError(listing.getId(), listing.getStore(), listing.getExternalId(),
 					message(step, ex)));
 			count(listing, "failed");
+		}
+	}
+
+	/**
+	 * Where each followed search term puts its extension today. A failure is logged and
+	 * counted, never part of the run: the run is about the user's own listings.
+	 */
+	private void collectSearchRanks(LocalDate today) {
+		for (SearchTerm term : this.searchTerms.all()) {
+			String outcome = "collected";
+			try {
+				this.calls.search(this.sources.get(term.store()), term.term())
+					.ifPresent((results) -> this.searchTerms.saveRank(term, today, results));
+			}
+			catch (RuntimeException ex) {
+				logger.warn("Search term {} on {} failed: {}", term.id(), term.store(), ex.getMessage());
+				outcome = "failed";
+			}
+			this.meters.counter("extpulse.collection.search_terms", "store", term.store().name(), "outcome", outcome)
+				.increment();
 		}
 	}
 

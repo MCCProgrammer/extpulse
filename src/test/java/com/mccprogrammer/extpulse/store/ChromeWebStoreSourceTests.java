@@ -38,6 +38,11 @@ class ChromeWebStoreSourceTests {
 	}
 
 	@Test
+	void itsSearchCannotBeFollowed() {
+		assertThat(this.source.search("markdown")).isEmpty();
+	}
+
+	@Test
 	void readsUsersRatingAndVersionFromThePage() {
 		stubPage(DIRECTORS_CUT, "chrome-web-store/" + DIRECTORS_CUT + ".html");
 

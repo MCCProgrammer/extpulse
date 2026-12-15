@@ -185,6 +185,89 @@
 			</div>
 		</th:block>
 
+		<h2 id="search">Search</h2>
+		<p class="muted" th:if="${searchStores.isEmpty()}">
+			Search positions are followed on the VS Code Marketplace and Open VSX; this extension isn't on either.
+		</p>
+		<th:block th:unless="${searchStores.isEmpty()}">
+			<p class="muted" th:if="${searchPositions.isEmpty()}">
+				Follow the words people would type to find an extension like yours, and see where yours comes in the
+				store's search, every day.
+			</p>
+			<p><a th:href="@{/app/search(store=${searchStores[0].name()})}">Try any words first on the Search page →</a></p>
+			<div class="card" th:unless="${searchPositions.isEmpty()}">
+				<div class="table-wrap">
+					<table class="search-positions">
+						<thead>
+							<tr>
+								<th scope="col">Term</th>
+								<th scope="col">Store</th>
+								<th scope="col" class="num">Today</th>
+								<th scope="col" class="num">Since a week ago</th>
+								<th scope="col" class="num">Best in 30 days</th>
+								<th scope="col"><span class="muted">Actions</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr th:each="p : ${searchPositions}">
+								<td><a th:href="'#search-' + ${p.termId()}" th:text="${p.term()}">markdown preview</a></td>
+								<td th:text="${p.store().displayName()}">VS Code Marketplace</td>
+								<td class="num">
+									<th:block th:if="${p.takenOn() == null}"><span class="muted">Not searched yet</span></th:block>
+									<th:block th:if="${p.takenOn() != null}">
+										<strong th:text="${p.position() == null} ? 'Not in the first 100' : '#' + ${p.position()}">#12</strong>
+										<div class="muted"
+											th:text="'of ' + ${#numbers.formatInteger(p.results(), 1, 'COMMA')} + (${p.results() == 1} ? ' result' : ' results')">of 11,040 results</div>
+									</th:block>
+								</td>
+								<td class="num"
+									th:classappend="${p.trend() == 'up'} ? 'gain-up' : (${p.trend() == 'down'} ? 'gain-down' : 'muted')"
+									th:text="${p.movement() == null} ? '–' : ${p.movement()}">▲ 3</td>
+								<td class="num" th:classappend="${p.bestThisMonth() == null} ? 'muted'"
+									th:text="${p.bestThisMonth() == null} ? '–' : '#' + ${p.bestThisMonth()}">#9</td>
+								<td>
+									<form class="inline-form" method="post"
+										th:action="@{/app/extensions/{id}/search-terms/{t}/remove(id=${series.extensionId()},t=${p.termId()})}">
+										<button class="link" type="submit"
+											th:attr="aria-label='Stop following ' + ${p.term()}">Remove</button>
+									</form>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
+			<div class="card search-tops" th:unless="${searchPositions.?[!top().isEmpty()].isEmpty()}">
+				<h3>Who comes first</h3>
+				<details th:each="p : ${searchPositions}" th:unless="${p.top().isEmpty()}" th:id="'search-' + ${p.termId()}">
+					<summary th:text="'“' + ${p.term()} + '” on ' + ${p.store().displayName()}">“markdown” on VS Code
+						Marketplace</summary>
+					<ol class="search-top">
+						<li th:each="hit : ${p.top()}" th:classappend="${hit.you()} ? 'you'">
+							<span th:text="${hit.displayName()}">Name</span>
+							<span class="chip" th:if="${hit.you()}">You</span>
+							<span class="muted"
+								th:text="${hit.publisher()} + ' · ' + ${#numbers.formatInteger(hit.installs(), 1, 'COMMA')} + ' installs'">publisher
+								· 1,000 installs</span>
+						</li>
+					</ol>
+				</details>
+			</div>
+			<div class="card">
+				<form class="row" method="post" th:action="@{/app/extensions/{id}/search-terms(id=${series.extensionId()})}">
+					<label>Store
+						<select name="store" required>
+							<option th:each="store : ${searchStores}" th:value="${store.name()}" th:text="${store.displayName()}">Store</option>
+						</select>
+					</label>
+					<label class="grow">Search term
+						<input name="term" required maxlength="100" placeholder="markdown preview">
+					</label>
+					<button type="submit">Follow term</button>
+				</form>
+			</div>
+		</th:block>
+
 		<h2>Badge</h2>
 		<div class="card">
 			<th:block th:if="${slug != null}">

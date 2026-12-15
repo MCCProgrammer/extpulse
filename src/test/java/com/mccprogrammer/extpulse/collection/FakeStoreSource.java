@@ -4,10 +4,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import com.mccprogrammer.extpulse.store.DiscoveredListing;
 import com.mccprogrammer.extpulse.store.ListingStats;
+import com.mccprogrammer.extpulse.store.SearchResults;
 import com.mccprogrammer.extpulse.store.Store;
 import com.mccprogrammer.extpulse.store.StoreReview;
 import com.mccprogrammer.extpulse.store.StoreSource;
@@ -29,6 +31,8 @@ class FakeStoreSource implements StoreSource {
 	private final List<Long> callTimesNanos = new ArrayList<>();
 
 	private Supplier<List<StoreReview>> reviews = List::of;
+
+	private Supplier<Optional<SearchResults>> search = Optional::empty;
 
 	FakeStoreSource(Store store) {
 		this.store = store;
@@ -65,6 +69,18 @@ class FakeStoreSource implements StoreSource {
 		return this;
 	}
 
+	FakeStoreSource searches(SearchResults results) {
+		this.search = () -> Optional.of(results);
+		return this;
+	}
+
+	FakeStoreSource searchFails(RuntimeException ex) {
+		this.search = () -> {
+			throw ex;
+		};
+		return this;
+	}
+
 	int calls() {
 		return this.callTimesNanos.size();
 	}
@@ -86,6 +102,11 @@ class FakeStoreSource implements StoreSource {
 	@Override
 	public List<StoreReview> fetchReviews(String externalId) {
 		return this.reviews.get();
+	}
+
+	@Override
+	public Optional<SearchResults> search(String term) {
+		return this.search.get();
 	}
 
 	@Override

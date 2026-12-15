@@ -51,7 +51,8 @@ public final class TestAccounts {
 		return signIn(mvc, email);
 	}
 
-	private static MockHttpSession signIn(MockMvc mvc, String email) throws Exception {
+	/** Signs in with the website's form, as an account registered already. */
+	public static MockHttpSession signIn(MockMvc mvc, String email) throws Exception {
 		return (MockHttpSession) mvc
 			.perform(post("/login").param("email", email).param("password", PASSWORD).with(csrf()))
 			.andExpect(status().is3xxRedirection())

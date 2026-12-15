@@ -3,6 +3,7 @@ package com.mccprogrammer.extpulse.store;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -130,8 +131,39 @@ class OpenVsxSource implements StoreSource {
 		return extension;
 	}
 
+	/** The order Open VSX's website shows, by relevance. */
+	@Override
+	public Optional<SearchResults> search(String term) {
+		Search search;
+		try {
+			search = this.http.get()
+				.uri("/api/-/search?query={term}&size={size}&sortBy=relevance&sortOrder=desc", term,
+						SearchResults.PAGE_SIZE)
+				.retrieve()
+				.body(Search.class);
+		}
+		catch (RestClientException ex) {
+			throw new StoreException(store(), "search " + term + " failed", ex);
+		}
+		if (search == null) {
+			throw new StoreException(store(), "search " + term + " returned an empty body");
+		}
+		List<SearchHit> hits = (search.extensions() == null) ? List.of()
+				: search.extensions()
+					.stream()
+					.map((extension) -> new SearchHit(extension.namespace() + "/" + extension.name(),
+							(extension.displayName() != null) ? extension.displayName() : extension.name(),
+							extension.namespace(), orZero(extension.downloadCount())))
+					.toList();
+		return Optional.of(new SearchResults((search.totalSize() != null) ? search.totalSize() : hits.size(), hits));
+	}
+
 	private static long orZero(Number value) {
 		return (value != null) ? value.longValue() : 0;
+	}
+
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	record Search(Long totalSize, List<Extension> extensions) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)

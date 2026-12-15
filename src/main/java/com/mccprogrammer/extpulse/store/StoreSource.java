@@ -1,6 +1,7 @@
 package com.mccprogrammer.extpulse.store;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One store, seen from the rest of the application. Adding a store means writing one more
@@ -24,6 +25,17 @@ public interface StoreSource {
 	 * way
 	 */
 	ListingStats fetchStats(String externalId);
+
+	/**
+	 * The store's own search for a term, in the order it shows them, with the first
+	 * {@link SearchResults#PAGE_SIZE} listings. Empty where the store's search can't be
+	 * read (the Chrome Web Store).
+	 * @throws StoreException if the store can't be reached or answers in an unexpected
+	 * way
+	 */
+	default Optional<SearchResults> search(String term) {
+		return Optional.empty();
+	}
 
 	/**
 	 * The listing's latest reviews, up to 100, without deleted or hidden ones.
