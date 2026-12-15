@@ -48,6 +48,17 @@ public interface StoreSource {
 	}
 
 	/**
+	 * The store's own search for a term, in the order it shows them, with the first
+	 * {@link SearchResults#PAGE_SIZE} listings. Empty where the store's search can't be
+	 * read (the Chrome Web Store).
+	 * @throws StoreException if the store can't be reached or answers in an unexpected
+	 * way
+	 */
+	default Optional<SearchResults> search(String term) {
+		return Optional.empty();
+	}
+
+	/**
 	 * The listing's latest reviews, up to 100, without deleted or hidden ones.
 	 * @throws ListingNotFoundException if the store doesn't have the listing
 	 * @throws StoreException if the store can't be reached or answers in an unexpected

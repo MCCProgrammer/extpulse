@@ -34,14 +34,17 @@ class DashboardPages {
 
 	private final Standings standings;
 
+	private final SearchPositions searchPositions;
+
 	private final FeatureComparison features;
 
 	private final Clock clock;
 
-	DashboardPages(StatsService stats, Standings standings, FeatureComparison features, PublicProfiles profiles,
-			Clock clock) {
+	DashboardPages(StatsService stats, Standings standings, SearchPositions searchPositions, FeatureComparison features,
+			PublicProfiles profiles, Clock clock) {
 		this.stats = stats;
 		this.standings = standings;
+		this.searchPositions = searchPositions;
 		this.features = features;
 		this.profiles = profiles;
 		this.clock = clock;
@@ -79,6 +82,8 @@ class DashboardPages {
 		model.addAttribute("goal", validGoal(goal));
 		model.addAttribute("standings", this.standings.of(user.id(), id));
 		model.addAttribute("stores", Store.values());
+		model.addAttribute("searchPositions", this.searchPositions.of(user.id(), id));
+		model.addAttribute("searchStores", this.searchPositions.stores(id));
 		model.addAttribute("installsChart", StatsCharts.installs(series.points()));
 		model.addAttribute("gainsChart", StatsCharts.gains(series.points()));
 		model.addAttribute("frame", StatsCharts.FRAME);

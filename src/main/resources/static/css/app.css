@@ -705,3 +705,39 @@ ul.commands {
 	margin: 12px 0 0;
 	padding-left: 18px;
 }
+
+/* The first results of a followed search. */
+ol.search-top {
+	margin: 12px 0 0;
+	padding-left: 28px;
+	display: grid;
+	gap: 6px;
+}
+
+ol.search-top li.you {
+	font-weight: 600;
+}
+
+ol.search-top .muted {
+	display: block;
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+
+table.search-positions td {
+	vertical-align: top;
+}
+
+.search-tops h3 {
+	margin-top: 0;
+}
+
+.search-tops details + details {
+	border-top: 1px solid var(--border);
+	margin-top: 12px;
+	padding-top: 12px;
+}
+
+.search-tops summary {
+	cursor: pointer;
+}

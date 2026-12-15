@@ -4,10 +4,12 @@ import java.time.Duration;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import com.mccprogrammer.extpulse.store.ListingNotFoundException;
 import com.mccprogrammer.extpulse.store.ListingStats;
+import com.mccprogrammer.extpulse.store.SearchResults;
 import com.mccprogrammer.extpulse.store.Store;
 import com.mccprogrammer.extpulse.store.StoreException;
 import com.mccprogrammer.extpulse.store.StoreReview;
@@ -60,6 +62,10 @@ class ResilientStoreCalls {
 
 	List<StoreReview> fetchReviews(StoreSource source, String externalId) {
 		return call(source.store(), () -> source.fetchReviews(externalId));
+	}
+
+	Optional<SearchResults> search(StoreSource source, String term) {
+		return call(source.store(), () -> source.search(term));
 	}
 
 	private <T> T call(Store store, Supplier<T> request) {

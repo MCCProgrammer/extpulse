@@ -254,6 +254,51 @@ class MarketplaceSourceTests {
 		assertThatThrownBy(() -> this.source.fetchReviews("no-dot")).isInstanceOf(IllegalArgumentException.class);
 	}
 
+	@Test
+	void searchesAsVsCodesExtensionsViewDoes() {
+		marketplace.stubFor(post(QUERY)
+			.withRequestBody(matchingJsonPath("$.filters[0].criteria[1].value", equalTo("github markdown preview")))
+			.willReturn(aResponse().withHeader("Content-Type", "application/json; charset=utf-8")
+				.withBodyFile("marketplace/search-github-markdown-preview.json")));
+
+		SearchResults results = this.source.search("github markdown preview").orElseThrow();
+
+		assertThat(results.total()).isEqualTo(11040);
+		assertThat(results.hits()).hasSize(15);
+		assertThat(results.hits().getFirst()).isEqualTo(
+				new SearchHit("bierner.github-markdown-preview", "GitHub Markdown Preview", "Matt Bierner", 821554));
+		assertThat(results.positionOf("mccprogrammer.GITHUB-style-markdown-preview")).isEqualTo(12);
+		assertThat(results.positionOf("someone.else")).isNull();
+		marketplace.verify(postRequestedFor(urlEqualTo(QUERY))
+			.withRequestBody(matchingJsonPath("$.filters[0].criteria[0].filterType", equalTo("8")))
+			.withRequestBody(matchingJsonPath("$.filters[0].criteria[0].value", equalTo("Microsoft.VisualStudio.Code")))
+			.withRequestBody(matchingJsonPath("$.filters[0].criteria[1].filterType", equalTo("10")))
+			.withRequestBody(matchingJsonPath("$.filters[0].criteria[2].filterType", equalTo("12")))
+			.withRequestBody(matchingJsonPath("$.filters[0].criteria[2].value", equalTo("4096")))
+			.withRequestBody(matchingJsonPath("$.filters[0].pageSize", equalTo("100"))));
+	}
+
+	@Test
+	void aSearchWithoutACountCountsWhatItShows() {
+		marketplace
+			.stubFor(post(QUERY).willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""
+					{"results": [{"extensions": [{"publisher": {"publisherName": "someone"},
+					  "extensionName": "thing", "displayName": "Thing"}]}]}""")));
+
+		SearchResults results = this.source.search("thing").orElseThrow();
+
+		assertThat(results.total()).isEqualTo(1);
+		assertThat(results.hits()).containsExactly(new SearchHit("someone.thing", "Thing", "someone", 0));
+	}
+
+	@Test
+	void aSearchThatFailsIsAStoreException() {
+		marketplace.stubFor(post(QUERY).willReturn(aResponse().withStatus(500)));
+
+		assertThatThrownBy(() -> this.source.search("thing")).isInstanceOf(StoreException.class)
+			.hasMessageContaining("search thing failed");
+	}
+
 	private void stubReviews(String publisher, String name,
 			com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder response) {
 		marketplace.stubFor(get(

@@ -7,6 +7,7 @@ import java.util.Locale;
 import com.mccprogrammer.extpulse.ApiProblem;
 import com.mccprogrammer.extpulse.auth.AuthenticatedAccount;
 import com.mccprogrammer.extpulse.stats.FeatureComparison.Comparison;
+import com.mccprogrammer.extpulse.stats.SearchPositions.Position;
 import com.mccprogrammer.extpulse.stats.Standings.Standing;
 import com.mccprogrammer.extpulse.stats.StatsService.ExtensionOverview;
 import com.mccprogrammer.extpulse.stats.StatsService.Granularity;
@@ -29,11 +30,15 @@ class StatsController {
 
 	private final Standings standings;
 
+	private final SearchPositions searchPositions;
+
 	private final FeatureComparison features;
 
-	StatsController(StatsService stats, Standings standings, FeatureComparison features) {
+	StatsController(StatsService stats, Standings standings, SearchPositions searchPositions,
+			FeatureComparison features) {
 		this.stats = stats;
 		this.standings = standings;
+		this.searchPositions = searchPositions;
 		this.features = features;
 	}
 
@@ -89,6 +94,16 @@ class StatsController {
 	@GetMapping("/api/extensions/{id}/competitors/features")
 	Comparison features(@AuthenticationPrincipal Jwt token, @PathVariable long id, @RequestParam Store store) {
 		return this.features.of(AuthenticatedAccount.id(token), id, store);
+	}
+
+	/**
+	 * Where the extension comes up for each search term you follow: its place today (out
+	 * of the first 100), a week before, at best in the last 30 days, and the first 10
+	 * results.
+	 */
+	@GetMapping("/api/extensions/{id}/search-positions")
+	List<Position> searchPositions(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
+		return this.searchPositions.of(AuthenticatedAccount.id(token), id);
 	}
 
 	private static Granularity granularity(String value) {

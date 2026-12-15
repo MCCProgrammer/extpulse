@@ -56,6 +56,18 @@ class MarketplaceSource implements StoreSource {
 
 	private static final int BY_PUBLISHER_NAME = 18;
 
+	// A search as VS Code's Extensions view sends it: VS Code extensions only, matching
+	// the text, without unpublished ones (flag 4096), in order of relevance.
+	private static final int BY_TARGET = 8;
+
+	private static final int BY_SEARCH_TEXT = 10;
+
+	private static final int EXCLUDING_FLAGS = 12;
+
+	private static final String VS_CODE = "Microsoft.VisualStudio.Code";
+
+	private static final String UNPUBLISHED = "4096";
+
 	// Enough for any publisher we know of; paging comes when one has more.
 	private static final int PUBLISHER_PAGE_SIZE = 100;
 
@@ -141,6 +153,20 @@ class MarketplaceSource implements StoreSource {
 				(int) extension.statisticOrZero("ratingcount"), extension.latestVersion());
 	}
 
+	/** The order VS Code's Extensions view and the Marketplace's search show. */
+	@Override
+	public Optional<SearchResults> search(String term) {
+		Result result = result(List.of(new Criterion(BY_TARGET, VS_CODE), new Criterion(BY_SEARCH_TEXT, term),
+				new Criterion(EXCLUDING_FLAGS, UNPUBLISHED)), SearchResults.PAGE_SIZE, FLAGS, "search " + term);
+		List<SearchHit> hits = result.extensionsOrEmpty().stream().map((extension) -> {
+			Publisher publisher = extension.publisher();
+			return new SearchHit(publisher.publisherName() + "." + extension.extensionName(), extension.displayName(),
+					(publisher.displayName() != null) ? publisher.displayName() : publisher.publisherName(),
+					extension.statisticOrZero("install"));
+		}).toList();
+		return Optional.of(new SearchResults(result.total().orElse((long) hits.size()), hits));
+	}
+
 	@Override
 	public List<StoreReview> fetchReviews(String externalId) {
 		int dot = externalId.indexOf('.');
@@ -183,8 +209,12 @@ class MarketplaceSource implements StoreSource {
 	}
 
 	private List<Extension> query(int filterType, String value, int pageSize, int flags) {
-		QueryRequest request = new QueryRequest(
-				List.of(new Filter(List.of(new Criterion(filterType, value)), 1, pageSize)), flags);
+		return result(List.of(new Criterion(filterType, value)), pageSize, flags, "query for " + value)
+			.extensionsOrEmpty();
+	}
+
+	private Result result(List<Criterion> criteria, int pageSize, int flags, String what) {
+		QueryRequest request = new QueryRequest(List.of(new Filter(criteria, 1, pageSize)), flags);
 		QueryResponse response;
 		try {
 			response = send(request);
@@ -198,17 +228,16 @@ class MarketplaceSource implements StoreSource {
 			}
 			catch (RestClientException retryEx) {
 				retryEx.addSuppressed(ex);
-				throw new StoreException(store(), "query for " + value + " failed", retryEx);
+				throw new StoreException(store(), what + " failed", retryEx);
 			}
 		}
 		catch (RestClientException ex) {
-			throw new StoreException(store(), "query for " + value + " failed", ex);
+			throw new StoreException(store(), what + " failed", ex);
 		}
 		if (response == null || response.results() == null || response.results().isEmpty()) {
-			throw new StoreException(store(), "query for " + value + " returned no results block");
+			throw new StoreException(store(), what + " returned no results block");
 		}
-		List<Extension> extensions = response.results().getFirst().extensions();
-		return (extensions != null) ? extensions : List.of();
+		return response.results().getFirst();
 	}
 
 	private QueryResponse send(QueryRequest request) {
@@ -235,7 +264,33 @@ class MarketplaceSource implements StoreSource {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
-	record Result(List<Extension> extensions) {
+	record Result(List<Extension> extensions, List<Metadata> resultMetadata) {
+
+		List<Extension> extensionsOrEmpty() {
+			return (this.extensions != null) ? this.extensions : List.of();
+		}
+
+		/** How many extensions match in all, which the search answers with. */
+		Optional<Long> total() {
+			if (this.resultMetadata == null) {
+				return Optional.empty();
+			}
+			return this.resultMetadata.stream()
+				.filter((metadata) -> "ResultCount".equals(metadata.metadataType()) && metadata.metadataItems() != null)
+				.flatMap((metadata) -> metadata.metadataItems().stream())
+				.filter((item) -> "TotalCount".equals(item.name()))
+				.map(MetadataItem::count)
+				.findFirst();
+		}
+
+	}
+
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	record Metadata(String metadataType, List<MetadataItem> metadataItems) {
+	}
+
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	record MetadataItem(String name, long count) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
