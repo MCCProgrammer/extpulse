@@ -112,7 +112,7 @@ class AlertService {
 		for (Pending alert : this.outbox.pending(this.properties.maxAttempts())) {
 			try {
 				this.senders.get(alert.channel())
-					.send(alert.target(), new AlertMessage(alert.title(), alert.message()));
+					.send(alert.target(), new AlertMessage(alert.title(), alert.message(), alert.html()));
 				this.outbox.sent(alert.id(), this.clock.instant());
 				delivered(alert.channel(), "sent");
 			}

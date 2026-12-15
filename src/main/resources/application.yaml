@@ -56,6 +56,9 @@ extpulse:
 
   alerts:
     mail-from: ExtPulse <alerts@extpulse.local>
+    # Where the app is reached from outside, for the links in emails (production sets
+    # EXTPULSE_ALERTS_APP_URL).
+    app-url: http://localhost:8080
     # Discord webhooks must start with one of these: the app calls the URL a user gives,
     # so it only calls Discord.
     discord-webhook-prefixes:

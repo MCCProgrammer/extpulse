@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!--/* The weekly summary email. Mail clients ignore most CSS: tables for the layout and
+     inline styles only, in the site's colours. WeeklySummaryMail words everything. */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title th:text="${title}">+400 installs last week</title>
+</head>
+<body style="margin:0;padding:0;background:#f0efec;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;" th:text="${preheader}">Preheader</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0efec;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="max-width:560px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0b0b0b;">
+
+  <!--/* Brand */-->
+  <tr><td style="padding:0 4px 14px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td style="font-size:16px;font-weight:800;color:#256abf;">ExtPulse</td>
+      <td style="padding-left:8px;font-size:14px;color:#6f6d68;">Weekly report</td>
+    </tr></table>
+  </td></tr>
+
+  <!--/* The week */-->
+  <tr><td style="background:#ffffff;border-radius:12px;padding:28px 28px 24px;">
+    <div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6f6d68;" th:text="${dates}">7–13 Dec 2026</div>
+    <div style="margin-top:8px;font-size:46px;line-height:1.05;font-weight:800;" th:style="'margin-top:8px;font-size:46px;line-height:1.05;font-weight:800;color:' + ${gainColor} + ';'" th:text="${gain}">+400</div>
+    <div style="margin-top:4px;font-size:17px;">installs last week <span style="color:#6f6d68;" th:if="${percent}" th:text="${percent}">+1.3%</span></div>
+    <div th:if="${comparison}" style="margin-top:12px;font-size:14px;font-weight:600;" th:style="'margin-top:12px;font-size:14px;font-weight:600;color:' + ${comparison.color} + ';'" th:text="${comparison.text}">▲ 12% more than the week before (+357)</div>
+    <div style="margin-top:4px;font-size:14px;color:#52514e;"><span th:text="${installs}">32,193</span> installs in total</div>
+  </td></tr>
+
+  <tr><td style="height:12px;line-height:12px;font-size:0;">&nbsp;</td></tr>
+
+  <!--/* By extension */-->
+  <tr><td style="background:#ffffff;border-radius:12px;padding:22px 28px 10px;">
+    <div style="font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#52514e;padding-bottom:6px;">By extension</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" th:each="row : ${rows}" style="border-top:1px solid #ecebe7;">
+      <tr>
+        <td style="padding:12px 0 4px;vertical-align:top;">
+          <div style="font-size:15px;font-weight:600;" th:text="${row.name}">Debug Data Structures Visualizer</div>
+          <div style="font-size:13px;color:#6f6d68;margin-top:2px;">
+            <span th:text="${row.installs}">21,905 installs</span><span th:if="${row.stores}"> · </span><span th:if="${row.stores}" th:text="${row.stores}">VS Code Marketplace +135 · Open VSX +40</span>
+          </div>
+        </td>
+        <td align="right" style="padding:12px 0 4px 12px;vertical-align:top;white-space:nowrap;">
+          <div style="font-size:18px;font-weight:700;" th:style="'font-size:18px;font-weight:700;color:' + ${row.gainColor} + ';'" th:text="${row.gain}">+175</div>
+          <div th:if="${row.change}" style="font-size:12px;margin-top:2px;" th:style="'font-size:12px;margin-top:2px;color:' + ${row.changeColor} + ';'" th:text="${row.change}">▲ 23 vs the week before</div>
+        </td>
+      </tr>
+      <tr><td colspan="2" style="padding:4px 0 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0efec;border-radius:3px;">
+          <tr>
+            <td th:if="${row.bar > 0}" th:width="${row.bar + '%'}" width="80%" style="background:#2a78d6;height:6px;line-height:6px;font-size:0;border-radius:3px;">&nbsp;</td>
+            <td style="height:6px;line-height:6px;font-size:0;">&nbsp;</td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!--/* Coming up */-->
+  <th:block th:unless="${#lists.isEmpty(milestones)}">
+  <tr><td style="height:12px;line-height:12px;font-size:0;">&nbsp;</td></tr>
+  <tr><td style="background:#ffffff;border-radius:12px;padding:22px 28px 16px;">
+    <div style="font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#52514e;padding-bottom:8px;">Coming up</div>
+    <div th:each="milestone : ${milestones}" style="padding:7px 0;">
+      <div style="font-size:15px;">&#127937;&nbsp; <b th:text="${milestone.name}">Markify</b> reaches <b th:text="${milestone.target}">2,000</b></div>
+      <div style="font-size:13px;color:#6f6d68;margin-top:2px;"><span th:text="${milestone.toGo}">6 to go</span> · in <span th:text="${milestone.eta}">about a day</span></div>
+    </div>
+  </td></tr>
+  </th:block>
+
+  <tr><td style="height:12px;line-height:12px;font-size:0;">&nbsp;</td></tr>
+
+  <!--/* Reviews */-->
+  <tr><td style="background:#ffffff;border-radius:12px;padding:22px 28px 18px;">
+    <div style="font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#52514e;padding-bottom:8px;">New reviews</div>
+    <div th:if="${#lists.isEmpty(reviews)}" style="font-size:15px;color:#52514e;">No new reviews this week.</div>
+    <div th:each="review : ${reviews}" style="padding:10px 0;border-top:1px solid #ecebe7;">
+      <div style="font-size:15px;"><span style="letter-spacing:1px;" th:style="'letter-spacing:1px;color:' + ${review.starsColor} + ';'" th:text="${review.stars}">★★★★★</span>&nbsp; <span style="color:#52514e;font-size:13px;" th:text="${review.where}">Diff Checker · Open VSX</span></div>
+      <div th:if="${review.text}" style="margin-top:6px;font-size:14px;line-height:1.5;color:#0b0b0b;" th:text="'“' + ${review.text} + '”'">“Works great.”</div>
+      <div style="margin-top:4px;font-size:12px;color:#6f6d68;" th:text="'— ' + ${review.author}">— someone</div>
+    </div>
+    <div th:if="${moreReviews > 0}" style="padding-top:8px;font-size:14px;"><a th:href="${reviewsUrl}" href="#" style="color:#256abf;" th:text="'and ' + ${moreReviews} + ' more in the inbox'">and 2 more in the inbox</a></div>
+  </td></tr>
+
+  <!--/* Button */-->
+  <tr><td align="center" style="padding:22px 0 6px;">
+    <a th:href="${dashboardUrl}" href="#" style="display:inline-block;background:#256abf;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 22px;border-radius:8px;">Open the dashboard</a>
+  </td></tr>
+
+  <!--/* Footer */-->
+  <tr><td align="center" style="padding:14px 12px 0;font-size:12px;line-height:1.5;color:#6f6d68;">
+    You get this every Monday because of a weekly summary alert in ExtPulse.<br>
+    <a th:href="${alertsUrl}" href="#" style="color:#6f6d68;">Manage alerts</a>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

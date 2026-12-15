@@ -206,13 +206,45 @@ class AlertDetectionTests {
 
 		assertThat(events()).singleElement().satisfies((event) -> {
 			// +64 +50 +61 = +175, over 1700 + 1400 + 1000 at the start of the week.
-			assertThat(event).containsEntry("title", "Week of 19 Oct–25 Oct: +175 installs (+4.3%)")
+			assertThat(event).containsEntry("title", "+175 installs last week (+4.3%) · 19–25 Oct")
 				.containsEntry("dedup_key", "summary:2026-10-19");
+			// No numbers from the week before, and no round number within a month.
 			assertThat(event.get("message")).isEqualTo("""
 					Diff Checker: +114 (VS Code Marketplace +64, Open VSX +50), 3,214 in total
 					Markify: +61, 1,061 in total
 
+					4,275 installs in total.
 					2 new reviews, the lowest 1★.""");
+			assertThat((String) event.get("html"))
+				.contains("+175", "Diff Checker", "Marketplace +64 · Open VSX +50", "Markify", "4,275", "nice", "bad")
+				.doesNotContain("the week before", "Coming up");
+		});
+	}
+
+	@Test
+	void theWeeklySummaryComparesWithTheWeekBeforeAndShowsWhatIsComingUp() {
+		rule("WEEKLY_SUMMARY", null);
+		snapshot(this.marketplace, "2026-10-11", 1550, null);
+		snapshot(this.marketplace, "2026-10-18", 1700, null);
+		snapshot(this.marketplace, "2026-10-25", 1960, null);
+		review("1", 2, "<b>Crashes</b> on big files", "2026-10-20T10:00:00Z", "2026-10-21T06:00:00Z");
+
+		assertThat(this.alerts.weeklySummary()).isEqualTo(1);
+
+		assertThat(events()).singleElement().satisfies((event) -> {
+			assertThat(event).containsEntry("title", "+260 installs last week (+15.3%) · 19–25 Oct");
+			// 40 to go at 260 a week: two days.
+			assertThat(event.get("message")).isEqualTo("""
+					Diff Checker: +260, 1,960 in total
+
+					1,960 installs in total; the week before: +150.
+					Coming up: Diff Checker 2,000 in about 2 days.
+					1 new review, the lowest 2★.""");
+			assertThat((String) event.get("html"))
+				.contains("+260", "▲ 73% more than the week before (+150)", "▲ 110 more", "2,000", "40 to go",
+						"about 2 days", "★★☆☆☆", "&lt;b&gt;Crashes&lt;/b&gt; on big files",
+						"http://localhost:8080/app\"", "http://localhost:8080/app/alerts")
+				.doesNotContain("<b>Crashes</b>");
 		});
 	}
 
@@ -291,7 +323,9 @@ class AlertDetectionTests {
 	}
 
 	private List<Map<String, Object>> events() {
-		return this.jdbc.sql("SELECT dedup_key, title, message FROM alert_events ORDER BY id").query().listOfRows();
+		return this.jdbc.sql("SELECT dedup_key, title, message, html FROM alert_events ORDER BY id")
+			.query()
+			.listOfRows();
 	}
 
 	private long id(String sql) {
