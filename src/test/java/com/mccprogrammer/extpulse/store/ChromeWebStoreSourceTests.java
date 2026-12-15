@@ -51,6 +51,24 @@ class ChromeWebStoreSourceTests {
 	}
 
 	@Test
+	void readsTheUserCountWhenItsWordIsAnElementOfItsOwn() {
+		// The page as of December 2026: <span>14</span><span>users</span>, read as
+		// "14users".
+		chromeWebStore.stubFor(get(urlPathEqualTo("/detail/" + DIRECTORS_CUT)).willReturn(aResponse()
+			.withHeader("Content-Type", "text/html")
+			.withBody(
+					"""
+							<html><body><h1>Director’s Cut for Letterboxd</h1>
+							<div><a href="./reviews">2 ratings</a></div><div class="x5MnV"><span class="MH16jb">1,234</span><span
+							class="OPaHCf">users</span></div><div class="x5MnV"><span class="MH16jb">2026</span><span
+							class="OPaHCf">latest update</span></div>
+							<p>5 out of 5 2 ratings</p><p>Version 1.0.1 Updated October 15, 2026</p></body></html>""")));
+
+		assertThat(this.source.fetchStats(DIRECTORS_CUT))
+			.isEqualTo(new ListingStats(1234, new BigDecimal("5"), 2, "1.0.1"));
+	}
+
+	@Test
 	void anItemWithoutRatingsHasNoAverage() {
 		// The page of an unrated item has another item's rating further down, among the
 		// related items; it must not be taken for this one's.

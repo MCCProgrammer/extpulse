@@ -40,7 +40,9 @@ class ChromeWebStoreSource implements StoreSource {
 
 	private static final Pattern ITEM_ID = Pattern.compile("[a-p]{32}");
 
-	private static final Pattern USERS = Pattern.compile("(\\d[\\d,]*)\\+? users?\\b");
+	// Since December 2026 the count and the word are two elements side by side, which the
+	// page's text runs together: "14users".
+	private static final Pattern USERS = Pattern.compile("(\\d[\\d,]*)\\+?\\s*users?\\b");
 
 	private static final Pattern RATING = Pattern
 		.compile("(\\d(?:\\.\\d+)?) out of 5 (No ratings|(\\d[\\d,]*) ratings?)");
