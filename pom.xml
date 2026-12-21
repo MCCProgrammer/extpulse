@@ -30,14 +30,14 @@
 		<java.version>25</java.version>
 		<jsoup.version>1.24.1</jsoup.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
-		<springdoc.version>3.2.1</springdoc.version>
+		<springdoc.version>3.3.0</springdoc.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- Swagger UI is managed on its own, ahead of the version springdoc brings, so that
 		     Dependabot can bump it as soon as its bundled DOMPurify gets a fix: the weekly
 		     ZAP scan fails on a vulnerable DOMPurify (3.4.16 did; 5.36.0 bundles 3.4.17). -->
 		<swagger-ui.version>5.36.0</swagger-ui.version>
 		<jacoco.version>0.8.16</jacoco.version>
-		<greenmail.version>2.1.15</greenmail.version>
+		<greenmail.version>2.1.18</greenmail.version>
 		<spring-javaformat.version>0.0.48</spring-javaformat.version>
 		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
 		<!-- SonarQube Cloud (sonarcloud.io): CI runs the analysis when SONAR_TOKEN is set. -->
@@ -45,7 +45,7 @@
 		<sonar.organization>mccprogrammer</sonar.organization>
 		<sonar.projectKey>MCCProgrammer_extpulse</sonar.projectKey>
 		<sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
-		<wiremock.version>3.13.2</wiremock.version>
+		<wiremock.version>3.13.3</wiremock.version>
 		<!-- Tests against the real stores run only in the weekly live-stores workflow. -->
 		<excludedGroups>live</excludedGroups>
 	</properties>
