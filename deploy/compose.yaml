@@ -125,7 +125,7 @@ services:
   offsite:
     # A copy of each backup in Oracle Object Storage, off this server (offsite.sh). It
     # signs in as the server itself (instance principal): no key here or in .env.
-    image: rclone/rclone:1.75.2
+    image: rclone/rclone:1.76.1
     restart: unless-stopped
     environment:
       # The remote is defined here, in memory: no rclone.conf.
